@@ -1,0 +1,45 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    {
+      "collectionGroup": "sets",
+      "fieldPath": "*",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "attempts",
+      "fieldPath": "*",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "notes",
+      "fieldPath": "*",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "plan",
+      "fieldPath": "*",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "custom",
+      "fieldPath": "*",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "meta",
+      "fieldPath": "*",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "interview",
+      "fieldPath": "*",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "parts",
+      "fieldPath": "*",
+      "indexes": []
+    }
+  ]
+}

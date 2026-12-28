@@ -1,0 +1,11 @@
+{
+  "appId": "com.vishalrajpurohit.gkhub",
+  "appName": "GK Hub",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

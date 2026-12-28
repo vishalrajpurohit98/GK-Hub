@@ -1,0 +1,36 @@
+name: Create signing key (run once)
+
+# Only needed if you no longer have the key that signed GK Hub 1.2.2. See README, step 4.
+# Set the secret ANDROID_KEYSTORE_PASSWORD first, then run this once from the Actions tab.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Create the key
+        env:
+          PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          EXISTING: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [ "$PRIVATE" = "true" ] || fail "This repository is public, so others could download the key. Make it private first."
+          [ -z "$EXISTING" ] || fail "A signing key is already set. A new one would stop updates from installing."
+          [ "${#PASS}" -ge 6 ] || fail "Add the secret ANDROID_KEYSTORE_PASSWORD first (6 or more characters)."
+          mkdir key && cd key
+          keytool -genkeypair -keystore gkhub-release.jks -alias gkhub -keyalg RSA -keysize 2048 \
+            -validity 10000 -storepass:env PASS -dname "CN=GK Hub"
+          base64 -w0 gkhub-release.jks > ANDROID_KEYSTORE_BASE64.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gkhub-signing-key
+          path: key/
+          retention-days: 1
