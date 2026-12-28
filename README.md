@@ -1,6 +1,6 @@
 # GK Hub
 
-One web app (`www/`) that runs as a website on Firebase Hosting and as an Android app.
+One web app (`www/`) that runs as a website on GitHub Pages and as an Android app.
 Pushing to `main` updates both.
 
 | Folder or file | What it is |
@@ -13,33 +13,27 @@ Pushing to `main` updates both.
 
 ## Setup (once)
 
-### 1. Create the Firebase project
+### 1. Turn on the website
 
-Use a **new** project at [console.firebase.google.com](https://console.firebase.google.com). Don't reuse
-Study Hub's: the deploy replaces a project's website and database rules.
+Settings > Pages > Source: **GitHub Actions**. Then Actions > **Deploy website** > Run workflow.
+Website: https://vishalrajpurohit98.github.io/GK-Hub/
 
-1. **Authentication** > Get started > turn on **Google** and **Email/Password**.
-2. **Firestore Database** > Create database > production mode > a location near you
-   (`asia-south1` is Mumbai). The location can't be changed later.
-3. **Hosting** > Get started, and click through to the end. You can skip the commands it shows.
+The repository has to stay public for this on GitHub's free plan.
 
-### 2. Add the Firebase settings
+### 2. Connect Firebase (sign-in and sync)
 
-**Project settings** (gear) > General > Your apps > **Web** (`</>`) > register an app called GK Hub.
-Copy the values it shows into `www/config.js`. They are not secret, so they can be committed.
+At [console.firebase.google.com](https://console.firebase.google.com), create a project, then:
 
-### 3. Let GitHub deploy
+1. **Authentication** > Sign-in method: turn on **Google** and **Email/Password**.
+   Then Settings > Authorized domains: add `vishalrajpurohit98.github.io`.
+2. **Firestore Database** > Create database (production mode). Open **Rules**, replace everything with
+   the contents of `firestore.rules`, and click Publish.
+3. **Project settings** > Your apps > Web (`</>`): copy the `const firebaseConfig = { ... };` block over
+   the one in `www/config.js`, and commit.
 
-1. **Project settings** > **Service accounts** > Generate new private key. A `.json` file downloads.
-2. Open [Google Cloud IAM](https://console.cloud.google.com/iam-admin/iam) for this project, edit the
-   `firebase-adminsdk-...` account and add three roles: **Firebase Admin**, **API Keys Viewer** and
-   **Service Usage Consumer**.
-3. In GitHub: Settings > Secrets and variables > Actions > New repository secret. Name it
-   `FIREBASE_SERVICE_ACCOUNT` and paste the whole `.json` file as the value.
+The website and the APK both rebuild with sync turned on.
 
-The `.json` file **is** a password. Never commit it; delete it once the secret is saved.
-
-### 4. Set the APK signing key
+### 3. Set the APK signing key
 
 Android installs an update only if it is signed with the same key as the installed app.
 
@@ -56,7 +50,8 @@ installs straight over the old one. To get the base64 text in Windows PowerShell
 
 **You don't have it:**
 
-1. Add `ANDROID_KEYSTORE_PASSWORD` with a password you choose. The repository must be private.
+1. Add `ANDROID_KEYSTORE_PASSWORD` with a password you choose. The repository must be private
+   while the next step runs. Switch it back to public afterwards and check that Pages is still on.
 2. Actions > **Create signing key (run once)** > Run workflow. Download `gkhub-signing-key` from the
    finished run within a day.
 3. Paste the contents of `ANDROID_KEYSTORE_BASE64.txt` into the secret of that name.
@@ -64,13 +59,10 @@ installs straight over the old one. To get the base64 text in Windows PowerShell
 5. On each phone, **make a backup in GK Hub first** and save it outside the app. Then uninstall the old
    app, install the new one and restore the backup. Uninstalling erases the progress on that phone.
 
-### 5. Run it
+### 4. Get the APK
 
-Actions > **Deploy website** and **Build Android APK** > Run workflow.
-
-- Website: `https://YOUR-PROJECT-ID.web.app`
-- APK: the repository's **Releases** page, `GKHub.apk`. Without a signing key you get
-  `GKHub-test.apk` under the run's Artifacts instead, which can't update an installed app.
+Actions > **Build Android APK** > Run workflow. The APK is on the repository's **Releases** page, `GKHub.apk`. Without a signing key you get
+`GKHub-test.apk` under the run's Artifacts instead, which can't update an installed app.
 
 ## Signing in
 

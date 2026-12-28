@@ -2,7 +2,7 @@ name: Build Android APK
 
 # Builds the Android app from www/ and android/.
 # With the signing secrets: a signed GKHub.apk on the Releases page (tag apk-latest).
-# Without them: a test APK under this run's Artifacts. See README, step 4.
+# Without them: a test APK under this run's Artifacts. See README, step 3.
 
 on:
   workflow_dispatch:
@@ -62,7 +62,7 @@ jobs:
         run: |
           cd android
           if [ -z "$KEYSTORE_B64" ]; then
-            echo "::warning::No signing key set, so this is a test APK with a throwaway key. It can't update an installed app. See README, step 4."
+            echo "::warning::No signing key set, so this is a test APK with a throwaway key. It can't update an installed app. See README, step 3."
             bash gradlew assembleDebug --no-daemon
             cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/GKHub-test.apk"
             echo "signed=false" >> "$GITHUB_OUTPUT"

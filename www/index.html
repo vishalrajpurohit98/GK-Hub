@@ -1315,9 +1315,9 @@ async function initFirebase(){
   }catch(e){console.error(e);FB.error=true;renderAuth();}
 }
 const fbClean=v=>JSON.parse(JSON.stringify(v));
-// Firestore refuses documents over 1 MB (chapters or notes with pictures), so big ones are stored in parts.
-const FB_MAX=900000,FB_PART=300000;
-async function fbPut(r,v){const{F,fs}=FB;v=fbClean(v);const s=JSON.stringify(v);if(s.length*3<FB_MAX||new Blob([s]).size<FB_MAX)return F.setDoc(r,v);
+// Firestore limits document size (1 MB) and indexed fields per document, so big ones are stored as text in parts.
+const FB_MAX=100000,FB_PART=300000;
+async function fbPut(r,v){const{F,fs}=FB;v=fbClean(v);const s=JSON.stringify(v);if(s.length<FB_MAX)return F.setDoc(r,v);
   const n=Math.ceil(s.length/FB_PART),b=F.writeBatch(fs);for(let i=0;i<n;i++)b.set(F.doc(r,'parts',String(i)),{s:s.slice(i*FB_PART,(i+1)*FB_PART)});
   b.set(r,{__parts:n,updated:v.updated||''});return b.commit();}
 async function fbRead(snap){const{F}=FB;const v=snap.data();if(!v||!v.__parts)return v;

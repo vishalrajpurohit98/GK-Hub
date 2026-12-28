@@ -1,7 +1,6 @@
 name: Deploy website
 
-# Publishes www/ to Firebase Hosting, plus the database rules.
-# Needs the repository secret FIREBASE_SERVICE_ACCOUNT (see README, step 3).
+# Publishes www/ to GitHub Pages. No keys or secrets needed.
 
 on:
   workflow_dispatch:
@@ -9,13 +8,12 @@ on:
     branches: [main]
     paths:
       - www/**
-      - firebase.json
-      - firestore.rules
-      - firestore.indexes.json
       - .github/workflows/deploy-web.yml
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
 
 concurrency:
   group: deploy-web
@@ -24,46 +22,15 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
     steps:
       - uses: actions/checkout@v6
-
-      - uses: actions/setup-node@v6
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
         with:
-          node-version: 24
-          package-manager-cache: false
-
-      - name: Check the Firebase settings
-        id: cfg
-        env:
-          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: |
-          if [ -z "$SA_JSON" ]; then
-            echo "::error::The secret FIREBASE_SERVICE_ACCOUNT is missing. See README, step 3."
-            exit 1
-          fi
-          printf '%s' "$SA_JSON" > "$RUNNER_TEMP/sa.json"
-          if ! KEY_PROJECT=$(jq -er .project_id "$RUNNER_TEMP/sa.json"); then
-            echo "::error::FIREBASE_SERVICE_ACCOUNT is not a complete key file. Paste the whole .json file, including the { and }."
-            exit 1
-          fi
-          APP_PROJECT=$(node -e 'global.window={};require("./www/config.js");console.log((window.FIREBASE_CONFIG||{}).projectId||"")')
-          if [ -z "$APP_PROJECT" ]; then
-            echo "::warning::www/config.js is empty, so the site will work without sign-in or sync. See README, step 2."
-          elif [ "$APP_PROJECT" != "$KEY_PROJECT" ]; then
-            echo "::error::www/config.js points to '$APP_PROJECT' but the secret is for '$KEY_PROJECT'. Use the same Firebase project for both."
-            exit 1
-          fi
-          echo "project=$KEY_PROJECT" >> "$GITHUB_OUTPUT"
-
-      - name: Deploy
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
-          PROJECT: ${{ steps.cfg.outputs.project }}
-        run: |
-          npx --yes firebase-tools@16 deploy --only hosting,firestore --project "$PROJECT" --non-interactive
-          echo "Website: https://$PROJECT.web.app" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Remove the key file
-        if: always()
-        run: rm -f "$RUNNER_TEMP/sa.json"
+          path: www
+      - id: pages
+        uses: actions/deploy-pages@v4

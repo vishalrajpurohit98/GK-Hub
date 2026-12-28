@@ -1,6 +1,6 @@
 name: Create signing key (run once)
 
-# Only needed if you no longer have the key that signed GK Hub 1.2.2. See README, step 4.
+# Only needed if you no longer have the key that signed GK Hub 1.2.2. See README, step 3.
 # Set the secret ANDROID_KEYSTORE_PASSWORD first, then run this once from the Actions tab.
 
 on:
