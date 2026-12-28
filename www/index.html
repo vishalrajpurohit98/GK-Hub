@@ -1287,14 +1287,14 @@ async function initRuntime(){
 }
 async function syncBase(base){
   try{ store.setsCol=base.collection('sets'); store.attCol=base.collection('attempts'); store.notesCol=base.collection('notes'); store.planCol=base.collection('plan'); syncCustom(base); syncMeta(base); syncIntv(base);
-      try{const pd=await store.planCol.doc('state').get();const v=pd&&pd.exists?pd.data():(pd&&pd.data?pd.data():null);
+      if(FB.user)await ssAll();else try{const pd=await store.planCol.doc('state').get();const v=pd&&pd.exists?pd.data():(pd&&pd.data?pd.data():null);
         if(v&&(v.updated||'')>(PS.updated||'')){Object.assign(PS,v);lsSet('gk-plan',PS);}else if(PS.updated){store.planCol.doc('state').set(PS).catch(()=>{});}
         renderNav();}catch(e){}
       const timer=new Promise((_,r)=>setTimeout(()=>r(new Error('t')),10000));
       const[ss,as]=await Promise.race([Promise.all([store.setsCol.limit(1000).get(),store.attCol.limit(1000).get()]),timer]);
       ss.docs.forEach(d=>{const v=d.data();if(v&&v.questions)store.sets[d.id]=v;});
       try{const ns=await store.notesCol.limit(1000).get(); ns.docs.forEach(d=>{const v=d.data();const loc=store.notes[d.id];if(v&&(!loc||(v.updated||'')>(loc.updated||'')))store.notes[d.id]=v;});
-        for(const[k,v]of Object.entries(store.notes)){if(!ns.docs.some(d=>d.id===k)){try{await store.notesCol.doc(k).set(v);}catch(e){}}} lsSet('gk-notes',store.notes);}catch(e){}
+        for(const[k,v]of Object.entries(store.notes)){const rd=ns.docs.find(d=>d.id===k),rv=rd&&rd.data();if(!rv||(v.updated||'')>(rv.updated||'')){try{await store.notesCol.doc(k).set(v);}catch(e){}}} lsSet('gk-notes',store.notes);}catch(e){}
       const seen=new Set(store.attempts.map(a=>a.ts)); as.docs.forEach(d=>{const v=d.data();if(v&&!seen.has(v.ts))store.attempts.push(v);});
       for(const[k,v]of Object.entries(store.sets)){if(!ss.docs.some(d=>d.id===k)){try{await store.setsCol.doc(k).set(v);}catch(e){}}}
       for(const a of store.attempts){if(!as.docs.some(d=>d.id==='a'+a.ts)){try{await store.attCol.doc('a'+a.ts).set(a);}catch(e){}}}
@@ -1310,18 +1310,19 @@ async function initFirebase(){
     const app=appM.initializeApp(window.FIREBASE_CONFIG);Object.assign(FB,{A,F,auth:A.getAuth(app),fs:fbStore(F,app),ready:true});
     renderAuth();
     A.onAuthStateChanged(FB.auth,async u=>{FB.user=u;renderAuth();
-      if(u){FB.syncing=true;renderAuth();try{await syncBase(fbBase(u.uid));FB.synced=new Date();}catch(e){if(fbOffline(e))toast('Offline · your progress is saved on this device and will sync later');else tell('Cloud sync isn’t working yet','In Firebase, open Firestore Database and check that the database exists. Then open Rules, paste the rules from firestore.rules and click Publish, and reload this page.');}FB.syncing=false;renderAuth();}
-      else{store.setsCol=store.attCol=store.notesCol=store.planCol=null;}});
+      if(u){FB.syncing=true;renderAuth();try{ssStart(u.uid);await syncBase(fbBase(u.uid));if(FB.user!==u)return;FB.synced=new Date();}catch(e){if(FB.user!==u)return;if(fbOffline(e))toast('Offline · your progress is saved on this device and will sync later');else tell('Cloud sync isn’t working yet','In Firebase, open Firestore Database and check that the database exists. Then open Rules, paste the rules from firestore.rules and click Publish, and reload this page.');}FB.syncing=false;renderAuth();}
+      else{ssStop();store.setsCol=store.attCol=store.notesCol=store.planCol=store.customCol=store.metaCol=store.intvCol=null;}});
   }catch(e){console.error(e);FB.error=true;renderAuth();}
 }
 const fbClean=v=>JSON.parse(JSON.stringify(v));
 // Firestore limits document size (1 MB) and indexed fields per document, so big ones are stored as text in parts.
 const FB_MAX=100000,FB_PART=300000;
-async function fbPut(r,v){const{F,fs}=FB;v=fbClean(v);const s=JSON.stringify(v);if(s.length<FB_MAX)return F.setDoc(r,v);
-  const n=Math.ceil(s.length/FB_PART),b=F.writeBatch(fs);for(let i=0;i<n;i++)b.set(F.doc(r,'parts',String(i)),{s:s.slice(i*FB_PART,(i+1)*FB_PART)});
-  b.set(r,{__parts:n,updated:v.updated||''});return b.commit();}
-async function fbRead(snap){const{F}=FB;const v=snap.data();if(!v||!v.__parts)return v;
-  const ps=await Promise.all(Array.from({length:v.__parts},(_,i)=>F.getDoc(F.doc(snap.ref,'parts',String(i)))));
+function fbWrite(w,r,v){const{F}=FB;v=fbClean(v);const s=JSON.stringify(v);if(s.length<FB_MAX){w.set(r,v);return;}
+  const n=Math.ceil(s.length/FB_PART);for(let i=0;i<n;i++)w.set(F.doc(r,'parts',String(i)),{s:s.slice(i*FB_PART,(i+1)*FB_PART)});
+  w.set(r,{__parts:n,updated:v.updated||'',rev:v.rev||0});}
+async function fbPut(r,v){const b=FB.F.writeBatch(FB.fs);fbWrite(b,r,v);return b.commit();}
+async function fbRead(snap,get){const{F}=FB;get=get||F.getDoc;const v=snap.data();if(!v||!v.__parts)return v;
+  const ps=await Promise.all(Array.from({length:v.__parts},(_,i)=>get(F.doc(snap.ref,'parts',String(i)))));
   if(ps.some(p=>!p.exists()))return null;try{return JSON.parse(ps.map(p=>p.data().s).join(''));}catch(e){return null;}}
 function fbBase(uid){const{F,fs}=FB;return{collection(name){const path=['gkhub',uid,name];
   return{doc(id){const r=F.doc(fs,...path,id);return{set:v=>fbSet(fbPut(r,v)),get:async()=>{const s=await F.getDoc(r);const v=s.exists()?await fbRead(s):null;return{exists:!!v,data:()=>v};}};},
@@ -1332,12 +1333,12 @@ function renderAuth(){let btn=document.getElementById('authBtn');
   btn.replaceChildren();btn.onclick=null;
   if(FB.error){btn.textContent='Sync off';btn.title='Firebase failed to load. Check config.js';return;}
   if(!FB.ready){btn.textContent='…';return;}
-  if(!FB.user){btn.append(el('span',{text:'Sign in'}));btn.title='Sign in with Google to sync across devices';
-    btn.onclick=async()=>{if(isNative()){emailSignIn();return;}const p=new FB.A.GoogleAuthProvider();try{await FB.A.signInWithPopup(FB.auth,p);}catch(e){if(e&&/popup-blocked|operation-not-supported/.test(e.code||''))await FB.A.signInWithRedirect(FB.auth,p);else if(e&&/unauthorized-domain/.test(e.code||''))tell('One more setting needed',`In Firebase: Authentication → Settings → Authorized domains → Add domain → ${location.hostname}`);else if(e&&/popup-closed|cancelled-popup/.test(e.code||''))return;else tell('Sign-in failed',(e&&e.message)||'Please try again.');}};return;}
+  if(!FB.user){btn.append(el('span',{text:'Sign in'}));btn.title='Sign in to sync across devices';
+    btn.onclick=async()=>{if(isNative()){emailSignIn();return;}const how=await modal({title:'Sign in to sync',body:'Use the same account here and in the Android app.',buttons:[{label:'Cancel',value:null},{label:'Email and password',value:'email'},{label:'Google',value:'google',primary:true}]});if(!how)return;if(how==='email'){emailSignIn();return;}const p=new FB.A.GoogleAuthProvider();try{await FB.A.signInWithPopup(FB.auth,p);}catch(e){if(e&&/popup-blocked|operation-not-supported/.test(e.code||''))await FB.A.signInWithRedirect(FB.auth,p);else if(e&&/unauthorized-domain/.test(e.code||''))tell('One more setting needed',`In Firebase: Authentication → Settings → Authorized domains → Add domain → ${location.hostname}`);else if(e&&/popup-closed|cancelled-popup/.test(e.code||''))return;else tell('Sign-in failed',(e&&e.message)||'Please try again.');}};return;}
   const u=FB.user;btn.append(u.photoURL?el('img',{src:u.photoURL,alt:'',class:'avatar',referrerpolicy:'no-referrer'}):el('span',{class:'avatar',text:(u.displayName||u.email||'U')[0].toUpperCase()}),
-    el('span',{class:'dl-label',text:FB.syncing?'Syncing…':'Synced'}));
+    el('span',{class:'dl-label',text:FB.syncing?'Syncing…':FB.synced?'Synced':'Not synced'}));
   btn.title=`Signed in as ${u.email||u.displayName}`;
-  btn.onclick=async()=>{if(!isNative()){accountMenu(u);return;}if(await ask('Signed in',`${u.email||u.displayName}\nYour progress syncs to your Firebase account. Sign out on this device?`,'Sign out')){await FB.A.signOut(FB.auth);toast('Signed out');}};}
+  btn.onclick=()=>accountMenu(u);}
 
 // theme
 const SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
@@ -2121,7 +2122,7 @@ const fmtD=(s,o)=>pParse(s).toLocaleDateString('en-IN',o||{weekday:'short',day:'
 const isDone=it=>!!PS.done[it.k];
 function itemStatus(it){if(isDone(it))return 'done';const o=effOff(it),t=todayOff();return o<t?'overdue':o===t?'today':'upcoming';}
 const itemsOn=off=>PITEMS.filter(it=>effOff(it)===off);
-function savePlan(){PS.updated=new Date().toISOString();lsSet('gk-plan',PS);if(typeof writeReminderData==='function')writeReminderData();if(store.planCol){store.planCol.doc('state').set(PS).catch(()=>{});}}
+function savePlan(){PS.updated=new Date().toISOString();lsSet('gk-plan',PS);if(typeof writeReminderData==='function')writeReminderData();ssPush('plan');}
 function toggleDone(it,v){if(v)PS.done[it.k]=new Date().toISOString();else delete PS.done[it.k];savePlan();refreshPlanUI();}
 function refreshPlanUI(){renderList();renderNav();if(view!=='quiz')render();}
 function topicTitle(id){const t=TOPICS.find(x=>x.id===id);return t?t.title.replace(/^FINALE:\s*/,'Finale: '):id;}
@@ -2473,7 +2474,7 @@ function saveCustom(changedIds){CUSTOM.updated=new Date().toISOString();lsSet('g
     (changedIds||[]).forEach(id=>{const t=CUSTOM.topics.find(x=>x.id===id);if(t)col.doc(id).set(t).catch(()=>{});});}}
 async function syncCustom(base){try{store.customCol=base.collection('custom');const snap=await store.customCol.limit(1000).get();let changed=false;const remoteIds=new Set();
   snap.docs.forEach(d=>{const v=d.data();if(!v)return;if(d.id==='_subjects'){Object.entries(v.subjects||{}).forEach(([k,s])=>{if(!CUSTOM.subjects[k]){CUSTOM.subjects[k]=s;changed=true;}});return;}
-    remoteIds.add(d.id);const loc=CUSTOM.topics.find(t=>t.id===d.id);if(!loc){CUSTOM.topics.push(v);changed=true;}else if((v.updated||'')>(loc.updated||'')){Object.assign(loc,v);changed=true;}});
+    const loc=CUSTOM.topics.find(t=>t.id===d.id);if(!loc||(loc.updated||'')<=(v.updated||''))remoteIds.add(d.id);if(!loc){CUSTOM.topics.push(v);changed=true;}else if((v.updated||'')>(loc.updated||'')){Object.assign(loc,v);changed=true;}});
   const up=CUSTOM.topics.filter(t=>!remoteIds.has(t.id)).map(t=>t.id);
   lsSet('gk-custom',CUSTOM);if(up.length||Object.keys(CUSTOM.subjects).length)saveCustom(up);
   if(changed){applyCustom();renderList();if(view!=='quiz')render();}}catch(e){console.warn('custom sync',e);}}
@@ -2623,14 +2624,14 @@ function renderImport(){const m=$('#main'),w=el('div',{class:'wrap imp'});
 
 // ================= Stars =================
 const STARS=Object.assign({topics:{},questions:{},updated:''},lsGet('gk-stars',{}));
-function saveStars(){STARS.updated=new Date().toISOString();lsSet('gk-stars',STARS);if(store.metaCol)store.metaCol.doc('stars').set(STARS).catch(()=>{});}
+function saveStars(){STARS.updated=new Date().toISOString();lsSet('gk-stars',STARS);ssPush('stars');}
 const isStarT=id=>!!STARS.topics[id];
 const qKey=(k,q)=>k+'#'+(q.q||'').slice(0,80);
 const isStarQ=(k,q)=>!!STARS.questions[qKey(k,q)];
 function toggleStarT(id){if(STARS.topics[id])delete STARS.topics[id];else STARS.topics[id]=new Date().toISOString();saveStars();renderList();toast(isStarT(id)?'Chapter starred ★':'Star removed');}
 function toggleStarQ(t,s,q){const k=setKey(t.id,s.n),key=qKey(k,q);if(STARS.questions[key])delete STARS.questions[key];else STARS.questions[key]={topic:t.id,set:s.n,ts:new Date().toISOString(),q:{type:q.type,q:q.q,options:q.options,answer:q.answer,explanation:q.explanation}};saveStars();toast(STARS.questions[key]?'Question starred ★':'Star removed');return !!STARS.questions[key];}
 function starBtn(on,onclick,label){const b=el('button',{class:'starbtn'+(on?' on':''),title:on?'Remove star':'Star to revisit','aria-label':label||'Star','aria-pressed':String(on)},on?'★':'☆');b.onclick=e=>{e.stopPropagation();const r=onclick();if(typeof r==='boolean'){b.classList.toggle('on',r);b.textContent=r?'★':'☆';b.setAttribute('aria-pressed',String(r));}};return b;}
-async function syncMeta(base){try{store.metaCol=base.collection('meta');syncQst();const d=await store.metaCol.doc('stars').get();const v=d&&d.exists?d.data():(d&&d.data?d.data():null);
+async function syncMeta(base){try{store.metaCol=base.collection('meta');if(FB.user)return;syncQst();const d=await store.metaCol.doc('stars').get();const v=d&&d.exists?d.data():(d&&d.data?d.data():null);
   if(v&&(v.updated||'')>(STARS.updated||'')){Object.assign(STARS,v);lsSet('gk-stars',STARS);renderList();if(view==='starred')render();}else if(STARS.updated)store.metaCol.doc('stars').set(STARS).catch(()=>{});}catch(e){}}
 async function goStarred(){if(busy||!(await leaveQuiz()))return;view='starred';try{history.replaceState(null,'','#starred');}catch(e){}closeMenu();renderList();renderNav();render();window.scrollTo(0,0);}
 function renderStarred(){const m=$('#main'),w=el('div',{class:'wrap'});
@@ -2714,7 +2715,7 @@ function drawCards(){let ov=document.getElementById('fc');if(!ov){ov=el('div',{c
     el('div',{class:'fc-prog'},el('i',{style:`width:${i/deck.length*100}%`})),el('div',{class:'fc-stage'},card),
     el('div',{class:'fc-acts'},el('button',{class:'btn fc-no',onclick:()=>mark(false)},'✗ Didn’t know'),el('button',{class:'btn ghost',onclick:()=>{FC.flip=!FC.flip;card.classList.toggle('flipped',FC.flip);}},'Flip'),el('button',{class:'btn fc-yes',onclick:()=>mark(true)},'✓ Knew it')));
   setTimeout(()=>card.focus(),30);}
-function mark(knew){const c=FC.deck[FC.i];const r=CARDS[c.id]||{k:0,m:0};if(knew)r.k++;else r.m++;r.last=Date.now();CARDS[c.id]=r;lsSet('gk-cards',CARDS);(knew?FC.known:FC.missed).push(c);
+function mark(knew){const c=FC.deck[FC.i];const r=CARDS[c.id]||{k:0,m:0};if(knew)r.k++;else r.m++;r.last=Date.now();CARDS[c.id]=r;lsSet('gk-cards',CARDS);ssPush('cards');(knew?FC.known:FC.missed).push(c);
   const card=document.querySelector('.fc-card');if(card){card.classList.add(knew?'out-r':'out-l');}setTimeout(()=>{FC.i++;FC.flip=false;drawCards();},220);}
 function closeCards(){syncThemeColor();const ov=document.getElementById('fc');if(ov)ov.classList.remove('open');document.body.classList.remove('reading');FC=null;}
 document.addEventListener('keydown',e=>{if(!FC||!document.getElementById('fc')?.classList.contains('open'))return;if(e.key==='Escape')closeCards();else if(e.key===' '||e.key==='Enter'){e.preventDefault();const c=document.querySelector('.fc-card');if(c){FC.flip=!FC.flip;c.classList.toggle('flipped',FC.flip);}}else if(e.key==='ArrowRight')mark(true);else if(e.key==='ArrowLeft')mark(false);});
@@ -2781,7 +2782,7 @@ async function setReminder(on,time){if(isNative())return nativeReminder(on,time)
 const INTV=lsGet('gk-interview',{});{const b=JSON.parse(document.getElementById('intvdata').textContent);Object.keys(b).forEach(k=>{if(!INTV[k])INTV[k]=b[k];});}
 function saveIntv(id){lsSet('gk-interview',Object.fromEntries(Object.entries(INTV).filter(([k,v])=>!v.builtin)));if(store.intvCol&&INTV[id])store.intvCol.doc(id).set(INTV[id]).catch(()=>{});}
 async function syncIntv(base){try{store.intvCol=base.collection('interview');const snap=await store.intvCol.limit(1000).get();let ch=false;const remote=new Set();
-  snap.docs.forEach(d=>{const v=d.data();if(!v)return;remote.add(d.id);const loc=INTV[d.id];if(!loc||(v.updated||'')>(loc.updated||'')){INTV[d.id]=v;ch=true;}});
+  snap.docs.forEach(d=>{const v=d.data();if(!v)return;const loc=INTV[d.id];if(!loc||(loc.updated||'')<=(v.updated||''))remote.add(d.id);if(!loc||(v.updated||'')>(loc.updated||'')){INTV[d.id]=v;ch=true;}});
   Object.keys(INTV).filter(id=>!remote.has(id)).forEach(id=>store.intvCol.doc(id).set(INTV[id]).catch(()=>{}));
   if(ch){lsSet('gk-interview',INTV);if(view==='interview'||(view==='topic'&&tab==='interview'))render();}}catch(e){}}
 function intvPrompt(t){const notes=t.custom?(PLAIN[t.id]||'').slice(0,12000):t.notes.split('\n').filter(l=>!l.startsWith('@@Q|')&&!l.startsWith('@@A|')).map(l=>plain(l.replace(/^@@\w+\|/,'').replace(/\|/g,' — '))).join('\n').slice(0,12000);
@@ -2901,7 +2902,7 @@ var QST=Object.assign({updated:'',q:{}},lsGet('gk-qstat',{}));
 function qid(topic,q){return topic+'|'+String(q.q||'').slice(0,80);}
 function qstOf(topic,q){return QST.q[qid(topic,q)]||null;}
 function isMissed(s){return !!(s&&s.w>0&&s.s<2);}
-function saveQst(){QST.updated=new Date().toISOString();lsSet('gk-qstat',QST);if(store.metaCol)store.metaCol.doc('qstat').set(QST).catch(()=>{});}
+function saveQst(){QST.updated=new Date().toISOString();lsSet('gk-qstat',QST);ssPush('qstat');}
 async function syncQst(){try{const d=await store.metaCol.doc('qstat').get();const v=d&&d.exists?d.data():null;
   if(v&&(v.updated||'')>(QST.updated||'')){QST.q=v.q||{};QST.updated=v.updated;lsSet('gk-qstat',QST);if(view==='progress'||view==='revise')render();}
   else if(QST.updated)store.metaCol.doc('qstat').set(QST).catch(()=>{});}catch(e){}}
@@ -3051,7 +3052,7 @@ function readBar(){let bar=document.getElementById('readBar');const g=notesGeom(
   if(!g){if(bar)bar.remove();return;}if(!bar){bar=el('div',{id:'readBar'},el('i'));document.body.append(bar);}
   const p=Math.min(1,Math.max(0,(scrollY+innerHeight*0.35-g.top)/g.h));bar.firstChild.style.width=(p*100).toFixed(1)+'%';return p;}
 addEventListener('scroll',()=>{const p=readBar();if(p==null)return;clearTimeout(readT);readT=setTimeout(()=>{const g=notesGeom();if(!g)return;
-  const q=Math.min(1,Math.max(0,(scrollY-g.top+80)/g.h));if(q<0.03&&!READPOS[current])return;READPOS[current]={p:+q.toFixed(4),ts:Date.now()};lsSet('gk-read-pos',READPOS);
+  const q=Math.min(1,Math.max(0,(scrollY-g.top+80)/g.h));if(q<0.03&&!READPOS[current])return;READPOS[current]={p:+q.toFixed(4),ts:Date.now()};lsSet('gk-read-pos',READPOS);ssPush('readpos',8000);
   const c=document.getElementById('resumeChip');if(c&&q>0.03)c.remove();},400);},{passive:true});
 document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable||e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.key==='f'||e.key==='F'){if(view==='topic'&&tab==='notes'&&!document.querySelector('.modal-bg')){e.preventDefault();toggleFocus();}}
@@ -3110,7 +3111,7 @@ function authErr(e){const c=(e&&e.code)||'';
   return tell('Sign-in failed',(e&&e.message)||'Please try again.');}
 async function emailSignIn(){const em=el('input',{class:'field',type:'email',placeholder:'Email address',autocomplete:'email'}),
     pw=el('input',{class:'field',type:'password',placeholder:'Password',autocomplete:'current-password',style:'margin-top:8px'});
-  const v=await modal({title:'Sign in to sync',body:el('div',null,el('p',{class:'hint',style:'margin:0 0 12px',text:'Use your Google account’s email and the app password you set on the website (account button → Set app password). Your notes, scores and timetable then sync between the website and this app.'}),em,pw),
+  const v=await modal({title:'Sign in to sync',body:el('div',null,el('p',{class:'hint',style:'margin:0 0 12px',text:isNative()?'Use the same account as on the website. If you sign in with Google there, first open the website, tap your account button → Set app password, then use that email and password here.':'Use the same email and password as in the Android app.'}),em,pw),
     buttons:[{label:'Cancel',value:null},{label:'Forgot password',value:'reset'},{label:'New account',value:'new'},{label:'Sign in',value:'in',primary:true}]});
   if(!v)return;const A=FB.A,email=em.value.trim(),pass=pw.value;
   try{if(v==='reset'){if(!email)return tell('Enter your email','Type your email address first, then tap Forgot password.');await A.sendPasswordResetEmail(FB.auth,email);return tell('Check your email',`A link to set a new password was sent to ${email}.`);}
@@ -3124,8 +3125,10 @@ async function setAppPassword(u){const pw=el('input',{class:'field',type:'passwo
   if(!v)return;if(pw.value.length<6)return tell('Password too short','Use at least 6 characters.');if(pw.value!==pw2.value)return tell('Passwords don’t match','Type the same password twice.');
   try{if(has)await FB.A.updatePassword(u,pw.value);else await FB.A.linkWithCredential(u,FB.A.EmailAuthProvider.credential(u.email,pw.value));
     tell('App password saved',`In the GK Hub Android app, tap Sign in and use ${u.email} with this password.`);}catch(e){authErr(e);}}
-async function accountMenu(u){const v=await modal({title:'Signed in',body:`${u.email||u.displayName}\nYour progress syncs to your account.`,
-    buttons:[{label:'Close',value:null},{label:'Set app password',value:'pw'},{label:'Sign out',value:'out',primary:true}]});
+async function accountMenu(u){const at=FB.synced?FB.synced.toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}):'not yet';
+  const v=await modal({title:'Signed in',body:el('div',null,el('p',null,el('strong',{text:u.email||u.displayName})),el('p',{class:'hint',text:`Last synced: ${at}. Use this same account on your other devices.`})),
+    buttons:[{label:'Sign out',value:'out'},...(isNative()?[]:[{label:'Set app password',value:'pw'}]),{label:'Sync now',value:'sync',primary:true}]});
+  if(v==='sync'){await ssNow(true);return;}
   if(v==='pw')setAppPassword(u);else if(v==='out'){await FB.A.signOut(FB.auth);toast('Signed out');}}
 if(isNative()){document.documentElement.classList.add('native');nativeTTS();
   const LN=CP('LocalNotifications');if(LN){try{LN.addListener('localNotificationActionPerformed',()=>{if(PS.enabled)goPlan();else goHome();});}catch(e){}if(REM.on)scheduleNative();}
@@ -3235,8 +3238,86 @@ function fbOffline(e){return !navigator.onLine||/unavailable|offline|network|dea
 function netMark(){document.documentElement.classList.toggle('is-offline',!navigator.onLine);const b=document.getElementById('authBtn');
   if(b&&FB.user)b.title=navigator.onLine?'Signed in · progress syncs to your account':'Offline · changes are saved on this device and sync when you’re back online';}
 addEventListener('offline',()=>{netMark();if(FB.user)toast('Offline · your progress is saved on this device');});
-addEventListener('online',async()=>{netMark();if(!FB.user||FB.syncing)return;FB.syncing=true;renderAuth();
-  try{await syncBase(fbBase(FB.user.uid));FB.synced=new Date();toast('Back online · progress synced');}catch(e){}FB.syncing=false;renderAuth();netMark();});
+addEventListener('online',async()=>{netMark();if(await ssNow())toast('Back online · progress synced');netMark();});
+
+// ================= Live sync =================
+// Plan, stars, question stats, flashcards, games and reading place are one document each. Every save reads the
+// cloud copy, merges and writes it back in one transaction, so two devices never overwrite each other.
+// Scores, quizzes, notes, imported chapters and interview answers are separate documents, watched live.
+var SSB=null,SST={},SSBUSY={},SSOFF=[],SSHID=0;
+function ssCanon(v){if(Array.isArray(v))return '['+v.map(ssCanon).join()+']';if(v&&typeof v==='object')return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+ssCanon(v[k])).join()+'}';return JSON.stringify(v===undefined?null:v);}
+function ssSame(a,b){const c=o=>{const{rev,updated,...x}=o||{};return ssCanon(x);};return ssCanon(a)===ssCanon(b)||c(a)===c(b);}
+function ssKeys(o){const r={};Object.keys(o||{}).forEach(k=>r[k]=1);return r;}
+// ticks and stars: b = keys both sides had at the last sync, so a missing key means "removed", not "never seen"
+function ssMarks(b,l,r){l=l||{};r=r||{};const o={};new Set([...Object.keys(l),...Object.keys(r)]).forEach(k=>{const L=k in l,R=k in r;if(L&&R)o[k]=l[k]<r[k]?l[k]:r[k];else if(!b||!(k in b))o[k]=L?l[k]:r[k];});return o;}
+function ssNewest(l,r,t){const o={...r};Object.keys(l||{}).forEach(k=>{const a=l[k],b=o[k];if(!b||(a[t]||0)>(b[t]||0)||((a[t]||0)===(b[t]||0)&&ssCanon(a)>ssCanon(b)))o[k]=a;});return o;}
+function ssFill(o,n){Object.keys(o).forEach(k=>{if(!(k in n))delete o[k];});Object.assign(o,n);}
+function ssLate(a,b){return (a||'')>(b||'')?a||'':b||'';}
+var SSD={
+  plan:{at:['plan','state'],get:()=>{const{done,updated,rev,...s}=PS;return{s,done,updated:updated||''};},
+    base:v=>({s:v.s,done:ssKeys(v.done)}),
+    // older app versions stored the plan fields side by side
+    read:v=>{if(v.s)return v;const{done,updated,rev,...s}=v;return{s,done:done||{},updated,rev};},
+    merge:(b,l,r)=>{const L=ssCanon(l.s),R=ssCanon(r.s);let s=r.s;
+      if(L!==R){if(b)s=L===ssCanon(b.s)?r.s:R===ssCanon(b.s)?l.s:(l.updated||'')>(r.updated||'')?l.s:r.s;
+        else s=Object.keys(l.done||{}).length>Object.keys(r.done||{}).length?l.s:r.s;}
+      return{s,done:ssMarks(b&&b.done,l.done,r.done),updated:ssLate(l.updated,r.updated)};},
+    put:v=>{ssFill(PS,{...v.s,done:v.done,updated:v.updated});lsSet('gk-plan',PS);buildPlan();calMonth=null;if(typeof writeReminderData==='function')writeReminderData();}},
+  stars:{at:['meta','stars'],get:()=>({topics:STARS.topics,questions:STARS.questions,updated:STARS.updated||''}),
+    base:v=>({topics:ssKeys(v.topics),questions:ssKeys(v.questions)}),
+    merge:(b,l,r)=>{const o={topics:ssMarks(b&&b.topics,l.topics,r.topics),questions:{},updated:ssLate(l.updated,r.updated)};
+      Object.keys(ssMarks(b&&b.questions,ssKeys(l.questions),ssKeys(r.questions))).forEach(k=>o.questions[k]=(r.questions||{})[k]||l.questions[k]);return o;},
+    put:v=>{Object.assign(STARS,v);lsSet('gk-stars',STARS);}},
+  qstat:{at:['meta','qstat'],get:()=>({q:QST.q,updated:QST.updated||''}),merge:(b,l,r)=>({q:ssNewest(l.q,r.q,'ts'),updated:ssLate(l.updated,r.updated)}),
+    put:v=>{QST.q=v.q;QST.updated=v.updated;lsSet('gk-qstat',QST);}},
+  cards:{at:['meta','cards'],get:()=>({m:CARDS}),merge:(b,l,r)=>({m:ssNewest(l.m,r.m,'last')}),put:v=>{ssFill(CARDS,v.m);lsSet('gk-cards',CARDS);}},
+  readpos:{at:['meta','readpos'],get:()=>({m:READPOS}),merge:(b,l,r)=>({m:ssNewest(l.m,r.m,'ts')}),put:v=>{ssFill(READPOS,v.m);lsSet('gk-read-pos',READPOS);}},
+  labs:{at:['meta','labs'],get:()=>({best:LABST.best,n:LABST.n,days:LABST.days,news:LABST.news}),
+    merge:(b,l,r)=>{const mx=(x,y)=>{const o={...y};Object.keys(x||{}).forEach(k=>o[k]=Math.max(x[k],o[k]||0));return o;};const ns={};[...(l.news||[]),...(r.news||[])].forEach(n=>{const k=n.ts;if(!ns[k]||ssCanon(n)>ssCanon(ns[k]))ns[k]=n;});
+      return{best:mx(l.best,r.best),n:mx(l.n,r.n),days:{...r.days,...l.days},news:Object.values(ns).sort((p,q)=>q.ts-p.ts)};},
+    put:v=>{Object.assign(LABST,v);lsSet('gk-labs',LABST);}}
+};
+function ssPush(name,wait){if(typeof FB==='undefined'||!SSD||!FB.user)return;clearTimeout(SST[name]);SST[name]=setTimeout(()=>{SST[name]=0;ssSync(name).catch(()=>{});},wait||600);}
+async function ssSync(name){if(!FB.user||!SSB)return;const D=SSD[name],uid=FB.user.uid;
+  if(SSBUSY[name]){SSBUSY[name]=2;return;}SSBUSY[name]=1;
+  try{const{F,fs}=FB,ref=F.doc(fs,'gkhub',uid,...D.at),mine=fbClean(D.get()),b=SSB.d[name]||{};let out,rev;
+    await F.runTransaction(fs,async tx=>{const sn=await tx.get(ref);let r=sn.exists()?await fbRead(sn,x=>tx.get(x)):null;if(r&&D.read)r=D.read(r);
+      out=r?fbClean(D.merge(b.v,mine,r)):mine;rev=(r&&r.rev)||0;
+      if(r&&rev&&ssSame(out,r))return;rev=Date.now()+Math.random();fbWrite(tx,ref,{...out,rev});});
+    if(!FB.user||FB.user.uid!==uid)return;
+    // anything ticked while the transaction ran is kept and sent next
+    const now=fbClean(D.get()),keep=D.base?D.base(mine):null,fin=ssSame(now,mine)?out:fbClean(D.merge(keep,now,out));
+    SSB.d[name]={rev,v:D.base?D.base(out):undefined};lsSet('gk-sync-base',SSB);
+    if(!ssSame(fin,now)){D.put(fin);ssPaint();}
+    if(!ssSame(fin,out))SSBUSY[name]=2;SSB.dirty=(SSB.dirty||[]).filter(x=>x!==name);FB.synced=new Date();
+  }catch(e){if(SSB&&!(SSB.dirty||[]).includes(name))(SSB.dirty=SSB.dirty||[]).push(name);if(!fbOffline(e))console.warn('Sync',name,e);throw e;}
+  finally{const again=SSBUSY[name]===2;SSBUSY[name]=0;if(again)ssPush(name,300);}}
+async function ssAll(){await Promise.all(Object.keys(SSD).map(ssSync));}
+// Redraw only screens where nothing is being typed, played or answered.
+var ssPaintT=0;function ssPaint(){clearTimeout(ssPaintT);ssPaintT=setTimeout(()=>{try{renderList();renderNav();if(['quiz','labs','topic','interview','backup','import','setview','revise'].includes(view)||document.querySelector('.modal-bg')||busy)return;const y=scrollY;render();window.scrollTo(0,y);}catch(e){console.warn(e);}},150);}
+var SSC={
+  attempts:(id,v)=>{if(!v.ts||store.attempts.some(a=>a.ts===v.ts))return;store.attempts.push(v);store.attempts.sort((a,b)=>a.ts-b.ts);return()=>lsSet('gq-attempts',store.attempts);},
+  sets:(id,v)=>{if(!v.questions||ssCanon(v)===ssCanon(store.sets[id]))return;store.sets[id]=v;return()=>lsSet('gq-sets',store.sets);},
+  notes:(id,v)=>{const l=store.notes[id];if(l&&(v.updated||'')<=(l.updated||''))return;if(ED.id===id&&(ED.card||ED.whole))return;store.notes[id]=v;return()=>{lsSet('gk-notes',store.notes);if(view==='topic'&&current===id&&!document.querySelector('.modal-bg')&&!busy){const y=scrollY;render();window.scrollTo(0,y);}};},
+  custom:(id,v)=>{if(id==='_subjects'){let ch=false;Object.entries(v.subjects||{}).forEach(([k,x])=>{if(!CUSTOM.subjects[k]){CUSTOM.subjects[k]=x;ch=true;}});if(!ch)return;}
+    else{const l=CUSTOM.topics.find(t=>t.id===id);if(l&&(v.updated||'')<=(l.updated||''))return;if(l)Object.assign(l,v);else CUSTOM.topics.push(v);}
+    return()=>{lsSet('gk-custom',CUSTOM);applyCustom();if(!TOPICS.some(t=>t.id===current)){current=TOPICS[0].id;if(view==='topic')goHome();}};},
+  interview:(id,v)=>{const l=INTV[id];if(l&&(v.updated||'')<=(l.updated||''))return;INTV[id]=v;return()=>lsSet('gk-interview',Object.fromEntries(Object.entries(INTV).filter(([k,x])=>!x.builtin)));}
+};
+function ssStart(uid){ssStop();SSB=lsGet('gk-sync-base',null);if(!SSB||SSB.uid!==uid)SSB={uid,d:{}};const{F,fs}=FB,bad=e=>console.warn('Live sync stopped',e&&e.code);
+  Object.keys(SSC).forEach(c=>SSOFF.push(F.onSnapshot(F.collection(fs,'gkhub',uid,c),async qs=>{const saves=new Map();
+    for(const ch of qs.docChanges()){if(ch.type==='removed'||ch.doc.metadata.hasPendingWrites)continue;try{const v=await fbRead(ch.doc);if(!v||!FB.user||FB.user.uid!==uid)continue;const f=SSC[c](ch.doc.id,v);if(f)saves.set(c==='notes'?ch.doc.id:c,f);}catch(e){}}
+    if(saves.size){saves.forEach(f=>f());FB.synced=new Date();ssPaint();}},bad)));
+  Object.keys(SSD).forEach(n=>SSOFF.push(F.onSnapshot(F.doc(fs,'gkhub',uid,...SSD[n].at),sn=>{if(!sn.exists()||sn.metadata.hasPendingWrites)return;const rv=sn.data().rev||0,seen=(SSB&&SSB.d[n]||{}).rev||0;
+    if(rv?rv!==seen:!sn.metadata.fromCache)ssSync(n).catch(()=>{});},bad)));}
+function ssStop(){SSOFF.forEach(f=>{try{f();}catch(e){}});SSOFF=[];Object.values(SST).forEach(clearTimeout);SST={};SSB=null;FB.synced=null;}
+async function ssNow(tellMe){if(!FB.user||FB.syncing)return false;const u=FB.user;FB.syncing=true;renderAuth();let ok=false;
+  try{await syncBase(fbBase(u.uid));if(FB.user===u){FB.synced=new Date();ok=true;}}catch(e){if(tellMe)tell('Couldn’t sync',fbOffline(e)?'Check your internet connection and try again.':`Firebase answered: ${(e&&(e.code||e.message))||e}`);}
+  FB.syncing=false;renderAuth();if(ok&&tellMe)toast('Synced');return ok;}
+// Leaving: send what is waiting. Coming back: reconnect at once instead of waiting for the retry timer.
+document.addEventListener('visibilitychange',()=>{if(!FB.user)return;if(document.hidden){SSHID=Date.now();Object.keys(SST).forEach(n=>{if(SST[n]){clearTimeout(SST[n]);SST[n]=0;ssSync(n).catch(()=>{});}});return;}
+  if(Date.now()-SSHID>15000){const{F,fs}=FB;F.disableNetwork(fs).then(()=>F.enableNetwork(fs)).then(ssAll).catch(()=>{});}});
+setInterval(()=>{if(FB.user&&SSB&&navigator.onLine&&!document.hidden)(SSB.dirty||[]).slice().forEach(n=>ssSync(n).catch(()=>{}));},30000);
 
 // ---------- "Update available" (Android app installed from GitHub)
 const GH_REPO='vishalrajpurohit98/Tech-Project-Manager';
@@ -3542,7 +3623,7 @@ var SOC={ref:GK.ref};
 // ================= GK Play: map quiz, capitals, timeline, fallacies, myths, news diary, reference =================
 var LABST=lsGet('gk-labs',{best:{},n:{},days:{},news:[]});['best','n','days'].forEach(k=>{if(!LABST[k])LABST[k]={};});if(!Array.isArray(LABST.news))LABST.news=[];
 var LB={sub:null},GMAP=null;
-function saveLabs(){LABST.days[pYmd(new Date())]=1;lsSet('gk-labs',LABST);}
+function saveLabs(){LABST.days[pYmd(new Date())]=1;lsSet('gk-labs',LABST);ssPush('labs');}
 function labPlanDone(go){const its=PITEMS.filter(i=>i.type==='lab'&&i.go===go&&!isDone(i)&&effOff(i)<=todayOff()+1).sort((a,b)=>effOff(a)-effOff(b));if(!its.length)return;PS.done[its[0].k]=new Date().toISOString();savePlan();renderNav();}
 async function goLabs(sub){if(busy||!(await leaveQuiz()))return;view='labs';LB.sub=sub||null;LB.g=null;try{history.replaceState(null,'','#labs');}catch(e){}closeMenu();renderList();renderNav();render();window.scrollTo(0,0);}
 function labRoute(g){goLabs(g);}
@@ -3587,7 +3668,7 @@ function refView(w){w.append(...labHead('Quick reference','States, capitals, art
 
 // ================= Backup and restore: files only, no internet =================
 var BK=Object.assign({auto:true,last:0,lastAuto:0},lsGet('gk-backup',{}));
-const BK_SKIP=/^gk-(backup|gemini-(key|models?)|groq-(key|models?)|tts-models|upd-(check|skip)|lock|listen-keytip)$/;
+const BK_SKIP=/^gk-(backup|sync-base|gemini-(key|models?)|groq-(key|models?)|tts-models|upd-(check|skip)|lock|listen-keytip)$/;
 function bkKeys(){const o=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^(gk-|gq-)/.test(k)&&!BK_SKIP.test(k))o.push(k);}return o.sort();}
 function bkData(){const d={};bkKeys().forEach(k=>d[k]=localStorage.getItem(k));return{app:'GK Hub',format:1,created:new Date().toISOString(),data:d};}
 function bkStats(d){const g=(k,f)=>{try{return JSON.parse(d[k]);}catch(e){return f;}};const a=g('gq-attempts',[])||[],n=g('gk-notes',{})||{},l=g('gk-labs',{})||{},p=g('gk-plan',{})||{};
@@ -3624,7 +3705,7 @@ async function autoBackup(){if(!isNative()||!BK.auto||Date.now()-(BK.lastAuto||0
 async function goBackup(){if(busy||!(await leaveQuiz()))return;view='backup';try{history.replaceState(null,'','#backup');}catch(e){}closeMenu();renderList();renderNav();render();window.scrollTo(0,0);}
 function renderBackup(){const m=$('#main'),w=el('div',{class:'wrap labs'});const f=t=>t?new Date(t).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}):'never';
   const kb=Math.round(bkKeys().reduce((s,k)=>s+(localStorage.getItem(k)||'').length+k.length,0)/1024);const sw=el('input',{type:'checkbox',class:'switch'});sw.checked=BK.auto;sw.onchange=()=>{BK.auto=sw.checked;lsSet('gk-backup',BK);toast(sw.checked?'Automatic backup on':'Automatic backup off');};
-  w.append(el('h1',{text:'Backup and restore'}),el('p',{class:'tmeta',text:'Your progress is stored only on this device. A backup is an ordinary file that you keep.'}),
+  w.append(el('h1',{text:'Backup and restore'}),el('p',{class:'tmeta',text:FB.user?'Your progress is on this device and in your account. A backup is an ordinary file that you keep.':'Your progress is stored only on this device. A backup is an ordinary file that you keep.'}),
     el('section',{class:'card'},el('h2',{class:'lb-h',text:'On this device'}),el('p',{text:bkStats(bkData().data)}),el('p',{class:'muted',text:`${kb} KB used · last backup: ${f(BK.last)}`}),el('div',{class:'row lb-acts'},el('button',{class:'btn primary',onclick:bkSave},'Back up now'),el('button',{class:'btn',onclick:bkPick},'Restore from file'))),
     isNative()?el('section',{class:'card'},el('label',{class:'modrow'},el('div',null,el('strong',{text:'Automatic daily backup'}),el('div',{class:'hint',text:`Saved when you open the app, in Documents/GKHub/auto. Keeps the last 7 days. Last: ${f(BK.lastAuto)}`})),sw)):'',
     el('section',{class:'card'},el('h2',{class:'lb-h',text:'Good to know'}),el('ul',{class:'lb-ul'},el('li',{text:isNative()?'Uninstalling the app deletes its data. Back up first.':'Clearing the browser data, or opening the file in another browser, starts you from zero. Back up first.'}),el('li',{text:'To move to a new phone, copy the backup file there, install the app and choose Restore from file.'}),el('li',{text:'Keep one copy away from the phone, for example on your computer.'}))));
