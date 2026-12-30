@@ -45,7 +45,7 @@ public class StudyWidget extends AppWidgetProvider {
 
     static RemoteViews build(Context c) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_today);
-        String title = "GK Hub";
+        String title = "Study Hub";
         String line = "Open the app to see today's plan";
         String sub = "";
         String next = "";
@@ -72,7 +72,7 @@ public class StudyWidget extends AppWidgetProvider {
                         }
                     }
                     if (d == null) {
-                        line = "Open GK Hub to refresh your plan";
+                        line = "Open Study Hub to refresh your plan";
                     } else {
                         title = "Day " + d.optInt("day") + " \u00b7 Today";
                         if (d.optBoolean("done")) {

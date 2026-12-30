@@ -43,13 +43,13 @@
                 <data android:scheme="gkhub" />
             </intent-filter>
 
-            <!-- "Share to GK Hub" from other apps -->
-            <intent-filter android:label="Add to GK Hub">
+            <!-- "Share to Study Hub" from other apps -->
+            <intent-filter android:label="Add to Study Hub">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
-            <intent-filter android:label="Add to GK Hub">
+            <intent-filter android:label="Add to Study Hub">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/pdf" />
@@ -73,7 +73,7 @@
         <receiver
             android:name=".StudyWidget"
             android:exported="false"
-            android:label="GK Hub · Today">
+            android:label="Study Hub · Today">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

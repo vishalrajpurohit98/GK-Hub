@@ -194,7 +194,7 @@ public class StudyNativePlugin extends Plugin {
             return;
         }
         ListenService.Config config = new ListenService.Config();
-        config.title = pluginCall.getString("title", "GK Hub");
+        config.title = pluginCall.getString("title", "Study Hub");
         config.chapterId = pluginCall.getString("chapterId", "");
         config.segments = arrayList;
         config.index = Math.max(0, Math.min(arrayList.size() - 1, pluginCall.getInt("index", 0).intValue()));

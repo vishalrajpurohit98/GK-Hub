@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">GK Hub</string>
-    <string name="title_activity_main">GK Hub</string>
+    <string name="app_name">Study Hub</string>
+    <string name="title_activity_main">Study Hub</string>
     <string name="package_name">com.vishalrajpurohit.gkhub</string>
     <string name="custom_url_scheme">com.vishalrajpurohit.gkhub</string>
     <string name="widget_desc">Today\'s study plan with a Start button</string>

@@ -1,6 +1,6 @@
 {
-  "name": "GK Hub",
-  "short_name": "GK Hub",
+  "name": "Study Hub",
+  "short_name": "Study Hub",
   "description": "Tech and general knowledge notes, quizzes, games and study plans. Works offline.",
   "id": "./",
   "start_url": "./#home",

@@ -1,6 +1,6 @@
 {
   "appId": "com.vishalrajpurohit.gkhub",
-  "appName": "GK Hub",
+  "appName": "Study Hub",
   "webDir": "www",
   "android": {
     "allowMixedContent": false

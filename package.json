@@ -2,7 +2,7 @@
   "name": "gk-hub",
   "version": "1.3.0",
   "private": true,
-  "description": "GK Hub: general knowledge notes, quizzes and study plan (web + Android)",
+  "description": "Study Hub: tech and general knowledge notes, quizzes and study plans (web + Android)",
   "scripts": {
     "sync": "cap sync android",
     "serve": "npx --yes serve www"
