@@ -1,6 +1,6 @@
-// GK Hub offline worker (website only; the Android app carries its own files).
+// Offline worker for the merged app, Tech and GK (website only; the Android app carries its own files).
 // Pages load from the saved copy straight away while a fresh copy is fetched behind the scenes.
-const CACHE = 'gk-hub-v1';
+const CACHE = 'gk-hub-v2';
 const SHELL = ['./', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon.svg',
   'vendor/firebase/firebase-app.js', 'vendor/firebase/firebase-auth.js', 'vendor/firebase/firebase-firestore.js',
   'vendor/ajax_libs_xlsx_0.18.5_xlsx.full.min.js', 'vendor/ajax_libs_jszip_3.10.1_jszip.min.js',
@@ -49,6 +49,21 @@ self.addEventListener('fetch', e => {
 });
 
 // ---------- Daily study reminder (browsers that support background sync)
+// The page that was open last stores its own timetable days and what it knows of the other side.
+// remindText is the same function as in the page (see the hub loader in index.html): keep the two alike.
+function line(x) { return [x.n ? x.n + ' new chapter' + (x.n > 1 ? 's' : '') : '', x.r ? x.r + ' revision' + (x.r > 1 ? 's' : '') : '', x.t ? 'a test' : ''].filter(Boolean).join(' + '); }
+function mins(x) { return (x.n || 0) * 25 + (x.r || 0) * 8 + (x.t ? 15 : 0); }
+function work(x) { return !!(x && (x.n || x.r || x.t)); }
+function remindText(name, ownLabel, own, o, ds, kind) {
+  const oOn = !!(o && o.plan), od = oOn && o.days ? o.days[ds] : null, end = n => kind === 'native' ? ' · about ' + n + ' min' : ' today';
+  if (!work(od)) {
+    if (!own) return oOn ? (kind === 'native' ? null : { title: name, body: 'All done for today ✓ — a quick flashcard round?' }) : { title: name, body: 'Time for today’s study — 15 minutes keeps it fresh.' };
+    if (!work(own)) return kind === 'native' ? null : { title: name, body: 'Day ' + own.day + ': all done for today ✓ — a quick flashcard round?' };
+    return { title: name + ' · Day ' + own.day, body: line(own) + end(mins(own)) };
+  }
+  if (!work(own)) return { title: name, body: o.label + ': ' + line(od) + end(mins(od)) };
+  return { title: name, body: ownLabel + ': ' + line(own) + ' · ' + o.label + ': ' + line(od) + end(mins(own) + mins(od)) };
+}
 async function dailyReminder() {
   const c = await caches.open('gk-reminder');
   const r = await c.match('./__reminder.json');
@@ -59,13 +74,8 @@ async function dailyReminder() {
   const [h, m] = String(p.time || '20:00').split(':').map(Number);
   if (!p.on || p.last === today || now.getHours() * 60 + now.getMinutes() < h * 60 + m) return;
   const d = (p.days || {})[today];
-  let title = 'GK Hub', body = 'Time for today’s study — 15 minutes keeps it fresh.';
-  if (p.plan && d) {
-    title = `GK Hub · Day ${d.day}`;
-    body = !d.n && !d.r && !d.t ? 'All done for today ✓ — a quick flashcard round?'
-      : [d.n ? `${d.n} new chapter${d.n > 1 ? 's' : ''}` : '', d.r ? `${d.r} revision${d.r > 1 ? 's' : ''}` : '', d.t ? 'a test' : ''].filter(Boolean).join(' + ') + ' today';
-  }
-  await self.registration.showNotification(title, { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'gk-daily', data: { url: './#timetable' } });
+  const msg = remindText(p.name || 'GK Hub', p.side || 'GK', p.plan && d ? d : null, p.other || null, today, 'text');
+  await self.registration.showNotification(msg.title, { body: msg.body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'gk-daily', data: { url: './#timetable' } });
   p.last = today;
   await c.put('./__reminder.json', new Response(JSON.stringify(p), { headers: { 'Content-Type': 'application/json' } }));
 }
