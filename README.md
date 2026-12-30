@@ -68,7 +68,7 @@ Actions > **Build Android APK** > Run workflow. The APK is on the repository's *
 
 - **Website:** Google.
 - **Android app:** email and password, because Google blocks its sign-in inside apps like this one.
-  On the website, click your account button > **Set app password**, then use that email and password in
+  On the website, open **Account** > **Manage** > **Set app password**, then use that email and password in
   the app. Both then show the same progress.
 
 Progress is saved on the device first and synced when online. Without sign-in, nothing leaves the device.
@@ -76,4 +76,5 @@ Progress is saved on the device first and synced when online. Without sign-in, n
 ## Changing things
 
 - **The app:** edit `www/index.html` and push. Version numbers go up by themselves.
+- **Colours and look:** in `www/index.html`, search for `modern-ui`. The first lines hold every colour, for light and dark mode.
 - **Building on your computer:** `npm ci`, `npx cap sync android`, then open `android/` in Android Studio.
