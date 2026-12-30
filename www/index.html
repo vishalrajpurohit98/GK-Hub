@@ -66,6 +66,14 @@
     otherInfo:otherInfo,otherSeen:function(){return seen(other);},otherTopics:otherTopics,
     hasOther:function(id){return otherTopics().some(function(t){return t.id===id;});},
     chUrl:"data/ch/all.json?v=b594ea0b3c",
+    /* first sync after sign-in failed: say why. tell = the app's dialog, toast = its small notice */
+    syncProblem:function(e,tell,toast){
+      var code=String((e&&e.code)||''),msg=String((e&&e.message)||e||''),safe='Your progress is saved on this device and nothing is lost.';
+      try{console.warn('Sync problem',code,msg);}catch(x){}
+      if(msg==='t'){toast('Sync is slow right now · progress is saved on this device');return;}
+      if(/permission-denied|insufficient permissions/i.test(code+' '+msg)){var pid=(window.FIREBASE_CONFIG||{}).projectId||'your project';
+        tell('Cloud sync is blocked by the Firebase rules',safe+' To fix it: in the Firebase console, project '+pid+', open Firestore Database, then Rules. Replace everything with the contents of firestore.rules from the repository, click Publish, and reload this page.');return;}
+      tell('Cloud sync didn’t finish',safe+' Reload the page to try again. If this keeps coming back, the reason Firebase gave is: '+(code?code+' · ':'')+msg.slice(0,220));},
     backupNote:function(){var b=null;try{b=JSON.parse(store.getItem('gk-backup')||'null');}catch(e){}
       return'Both tracks in one file. '+(b&&b.last?'Last backup: '+new Date(b.last).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'No backup yet');},
     /* text of one day's reminder. kind 'native' = Android notification (null means: none that day), 'text' = web */
@@ -2750,7 +2758,7 @@ async function initFirebase(){
     const app=appM.initializeApp(window.FIREBASE_CONFIG);Object.assign(FB,{A,F,auth:A.getAuth(app),fs:fbStore(F,app),ready:true});
     renderAuth();
     A.onAuthStateChanged(FB.auth,async u=>{FB.user=u;renderAuth();
-      if(u){FB.syncing=true;renderAuth();try{await syncBase(fbBase(u.uid));FB.synced=new Date();}catch(e){if(fbOffline(e))toast('Offline · your progress is saved on this device and will sync later');else tell('Cloud sync isn’t working yet','In Firebase, open Firestore Database → Rules, paste the rules from firestore-rules.txt and click Publish. Then reload this page.');}FB.syncing=false;renderAuth();}
+      if(u){FB.syncing=true;renderAuth();try{await syncBase(fbBase(u.uid));FB.synced=new Date();}catch(e){if(fbOffline(e))toast('Offline · your progress is saved on this device and will sync later');else HUB.syncProblem(e,tell,toast);}FB.syncing=false;renderAuth();}
       else{store.setsCol=store.attCol=store.notesCol=store.planCol=null;}});
   }catch(e){console.error(e);FB.error=true;renderAuth();}
 }
@@ -5181,7 +5189,7 @@ async function initFirebase(){
     const app=appM.initializeApp(window.FIREBASE_CONFIG);Object.assign(FB,{A,F,auth:A.getAuth(app),fs:fbStore(F,app),ready:true});
     renderAuth();
     A.onAuthStateChanged(FB.auth,async u=>{FB.user=u;renderAuth();
-      if(u){FB.syncing=true;renderAuth();try{ssStart(u.uid);await syncBase(fbBase(u.uid));if(FB.user!==u)return;FB.synced=new Date();}catch(e){if(FB.user!==u)return;if(fbOffline(e))toast('Offline · your progress is saved on this device and will sync later');else tell('Cloud sync isn’t working yet','In Firebase, open Firestore Database and check that the database exists. Then open Rules, paste the rules from firestore.rules and click Publish, and reload this page.');}FB.syncing=false;renderAuth();}
+      if(u){FB.syncing=true;renderAuth();try{ssStart(u.uid);await syncBase(fbBase(u.uid));if(FB.user!==u)return;FB.synced=new Date();}catch(e){if(FB.user!==u)return;if(fbOffline(e))toast('Offline · your progress is saved on this device and will sync later');else HUB.syncProblem(e,tell,toast);}FB.syncing=false;renderAuth();}
       else{ssStop();store.setsCol=store.attCol=store.notesCol=store.planCol=store.customCol=store.metaCol=store.intvCol=null;}});
   }catch(e){console.error(e);FB.error=true;renderAuth();}
 }
@@ -6796,7 +6804,7 @@ var SSD={
   plan:{at:['plan','state'],get:()=>{const{done,updated,rev,...s}=PS;return{s,done,updated:updated||''};},
     base:v=>({s:v.s,done:ssKeys(v.done)}),
     // older app versions stored the plan fields side by side
-    read:v=>{if(v.s)return v;const{done,updated,rev,...s}=v;return{s,done:done||{},updated,rev};},
+    pack:v=>({...v,s:{...v.s,mv:JSON.stringify(v.s.mv||{}),was:JSON.stringify(v.s.was||{})}}),read:v=>{const un=o=>{['mv','was'].forEach(k=>{if(typeof o[k]==='string'){try{o[k]=JSON.parse(o[k]);}catch(e){o[k]={};}}});return o;};if(v.s)return{...v,s:un({...v.s})};const{done,updated,rev,...s}=v;return{s:un(s),done:done||{},updated,rev};},
     merge:(b,l,r)=>{const L=ssCanon(l.s),R=ssCanon(r.s);let s=r.s;
       if(L!==R){if(b)s=L===ssCanon(b.s)?r.s:R===ssCanon(b.s)?l.s:(l.updated||'')>(r.updated||'')?l.s:r.s;
         else s=Object.keys(l.done||{}).length>Object.keys(r.done||{}).length?l.s:r.s;}
@@ -6822,7 +6830,7 @@ async function ssSync(name){if(!FB.user||!SSB)return;const D=SSD[name],uid=FB.us
   try{const{F,fs}=FB,ref=F.doc(fs,'gkhub',uid,...D.at),mine=fbClean(D.get()),b=SSB.d[name]||{};let out,rev;
     await F.runTransaction(fs,async tx=>{const sn=await tx.get(ref);let r=sn.exists()?await fbRead(sn,x=>tx.get(x)):null;if(r&&D.read)r=D.read(r);
       out=r?fbClean(D.merge(b.v,mine,r)):mine;rev=(r&&r.rev)||0;
-      if(r&&rev&&ssSame(out,r))return;rev=Date.now()+Math.random();fbWrite(tx,ref,{...out,rev});});
+      if(r&&rev&&ssSame(out,r))return;rev=Date.now()+Math.random();fbWrite(tx,ref,D.pack?D.pack({...out,rev}):{...out,rev});});
     if(!FB.user||FB.user.uid!==uid)return;
     // anything ticked while the transaction ran is kept and sent next
     const now=fbClean(D.get()),keep=D.base?D.base(mine):null,fin=ssSame(now,mine)?out:fbClean(D.merge(keep,now,out));
