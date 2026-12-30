@@ -285,6 +285,7 @@ mark.anno::after{content:"✎";font-size:11px;margin-left:2px;color:var(--good);
 .card-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
 .card-h h2{font-size:18px;margin:0}.card-h .prog{flex:1;margin:0}
 .muted{color:var(--muted);font-size:13.5px}
+.shiftnote{border-color:var(--accent);margin-bottom:14px}.shiftnote .hint{margin:4px 0 0}
 .notice{background:var(--accent-soft);color:var(--accent);border-radius:12px;padding:10px 14px;font-weight:600;margin-bottom:12px}
 .dg-h{display:flex;justify-content:space-between;font-size:12.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 4px}
 .pi{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
@@ -1288,7 +1289,7 @@ async function initRuntime(){
 async function syncBase(base){
   try{ store.setsCol=base.collection('sets'); store.attCol=base.collection('attempts'); store.notesCol=base.collection('notes'); store.planCol=base.collection('plan'); syncCustom(base); syncMeta(base); syncIntv(base);
       if(FB.user)await ssAll();else try{const pd=await store.planCol.doc('state').get();const v=pd&&pd.exists?pd.data():(pd&&pd.data?pd.data():null);
-        if(v&&(v.updated||'')>(PS.updated||'')){Object.assign(PS,v);lsSet('gk-plan',PS);}else if(PS.updated){store.planCol.doc('state').set(PS).catch(()=>{});}
+        if(v&&(v.updated||'')>(PS.updated||'')){Object.assign(PS,v);LAYC={};lsSet('gk-plan',PS);}else if(PS.updated){store.planCol.doc('state').set(PS).catch(()=>{});}
         renderNav();}catch(e){}
       const timer=new Promise((_,r)=>setTimeout(()=>r(new Error('t')),10000));
       const[ss,as]=await Promise.race([Promise.all([store.setsCol.limit(1000).get(),store.attCol.limit(1000).get()]),timer]);
@@ -2106,7 +2107,7 @@ async function downloadOffline(){closeAI();document.querySelectorAll('.modal-bg,
 const PLAN=JSON.parse(document.getElementById('plandata').textContent);const PLSV=lsGet('gk-plan',null);PLAN.days=PLAN.plans[(PLSV||{}).len==='3'?'3':'6'];{const _d=new Date();PLAN.start=_d.getFullYear()+'-'+String(_d.getMonth()+1).padStart(2,'0')+'-'+String(_d.getDate()).padStart(2,'0');}
 const PS=Object.assign({enabled:true,len:'6',skip:0,start:PLAN.start,moves:{},done:{},updated:''},lsGet('gk-plan',{}));
 let planTab='today', calMonth=null, selDay=null, openDay=null;
-const PITEMS=[];function buildPlan(){PITEMS.length=0;PLAN.days=PLAN.plans[PS.len==='3'?'3':'6'];const rc={},L=PS.len==='3'?'3:':'6:';
+var LAYC={};const PITEMS=[];function buildPlan(){LAYC={};PITEMS.length=0;PLAN.days=PLAN.plans[PS.len==='3'?'3':'6'];const rc={},L=PS.len==='3'?'3:':'6:';
 PLAN.days.forEach(d=>{const od=d.d-1;const old=od<(PS.skip||0);(d.l||[]).forEach((x,i)=>(!old||PS.done['l:'+L+d.d+':'+i])&&PITEMS.push({k:'l:'+L+d.d+':'+i,type:'lab',text:x.t,go:x.go,od}));
   d.n.forEach(id=>PITEMS.push({k:'n:'+id,type:'new',topic:id,od}));
   d.r.forEach(id=>{rc[id]=(rc[id]||0)+1;PITEMS.push({k:`r:${id}:${rc[id]}`,type:'rev',topic:id,od});});
@@ -2117,13 +2118,72 @@ const pAdd=(s,n)=>{const d=pParse(s);d.setDate(d.getDate()+n);return pYmd(d);};
 const pDiff=(a,b)=>Math.round((pParse(a)-pParse(b))/86400000);
 const pToday=()=>pYmd(new Date());
 const todayOff=()=>pDiff(pToday(),PS.start);
-const effOff=it=>PS.moves[it.k]!=null?PS.moves[it.k]:it.od;
+// ---- Missed days. Dates are worked out from the ticks, never stored, so two devices always agree.
+// A day that ends with a chapter or revision unfinished pushes all unfinished study to the next study day.
+// Quiz-only days are skipped. Tests keep their dates, except the final test, which stays last.
+// PS.from: first date that counts · PS.nos: dates not to shift (Undo) · PS.skipd: "Can't study today"
+// PS.mv: moves made by hand [[date made, day, made after that day's skip]] · PS.was: ticks later removed [[ticked, unticked]]
+const isStudy=it=>it.type==='new'||it.type==='rev';
+const isFinal=it=>it.type==='test'&&/final/i.test(it.text||'');
+function planLayout(T){const key=[T,PS.updated,PS.start,PS.from].join('|');if(LAYC[key])return LAYC[key];
+  const quiz=new Set(PLAN.days.filter(d=>d.t&&!d.n.length&&!d.r.length&&!/final/i.test(d.t)).map(d=>d.d-1));
+  const next=p=>{p++;while(quiz.has(p))p++;return p;};
+  const from=PS.from?Math.max(0,pDiff(PS.from,PS.start)):T+1,nos=PS.nos||{},skipd=PS.skipd||{},was=PS.was||{},mv=PS.mv||{};
+  const L=PITEMS.map(it=>({it,p:it.od,nat:it.od,dn:PS.done[it.k]?pDiff(pYmd(new Date(PS.done[it.k])),PS.start):null,
+    was:(was[it.k]||[]).map(w=>[pDiff(w[0],PS.start),pDiff(w[1],PS.start)]),
+    mv:mv[it.k]?mv[it.k].map(m=>[pDiff(m[0],PS.start),m[1],m[2]]):PS.moves[it.k]!=null?[[-1e6,PS.moves[it.k],0]]:[]}));
+  const doneBy=(x,D)=>(x.dn!=null&&x.dn<=D)||x.was.some(w=>w[0]<=D&&D<w[1]);
+  const moves=(D,after)=>L.forEach(x=>{while(x.mv.length&&(x.mv[0][0]<D||(x.mv[0][0]===D&&(after||!x.mv[0][2]))))x.p=x.mv.shift()[1];});
+  const missed=[];
+  for(let D=from;D<=T;D++){const ds=pAdd(PS.start,D);if(D===T&&!skipd[ds])break;moves(D,false);
+    if(!nos[ds]&&L.some(x=>isStudy(x.it)&&x.p===D&&!doneBy(x,D))){missed.push(ds);
+      L.forEach(x=>{if(x.it.type==='test'||doneBy(x,D))return;if(x.p>=D)x.p=next(x.p);if(x.nat>=D)x.nat=next(x.nat);});}
+    moves(D,true);}
+  moves(1e6,true);
+  const last=Math.max(...L.filter(x=>x.it.type!=='test').map(x=>x.p));
+  L.forEach(x=>{if(isFinal(x.it)){x.nat=Math.max(x.it.od,last+1);if(!mv[x.it.k]&&PS.moves[x.it.k]==null)x.p=x.nat;}});
+  const pos={},nat={};L.forEach(x=>{pos[x.it.k]=x.p;nat[x.it.k]=x.nat;});
+  if(Object.keys(LAYC).length>40)LAYC={};
+  return LAYC[key]={pos,nat,missed,end:Math.max(...L.map(x=>x.p))};}
+const effOff=it=>planLayout(todayOff()).pos[it.k];
+const natOff=it=>planLayout(todayOff()).nat[it.k];
+const planEnd=()=>planLayout(todayOff()).end;
+function setMove(it,off){const td=pToday();PS.mv=PS.mv||{};const a=PS.mv[it.k]||(PS.moves[it.k]!=null?[[PS.start,PS.moves[it.k]]]:[]);
+  PS.mv[it.k]=[...a,(PS.skipd||{})[td]?[td,off,1]:[td,off]];PS.moves[it.k]=off;}
+// Fixes every date where it stands now, before the start date changes
+function freezePlan(){const p=planLayout(todayOff()).pos;PS.moves={};PITEMS.forEach(it=>{if(p[it.k]!==it.od&&!isFinal(it))PS.moves[it.k]=p[it.k];});PS.mv={};PS.was={};PS.nos={};PS.skipd={};PS.from=pToday();LAYC={};}
 const fmtD=(s,o)=>pParse(s).toLocaleDateString('en-IN',o||{weekday:'short',day:'numeric',month:'short'});
 const isDone=it=>!!PS.done[it.k];
 function itemStatus(it){if(isDone(it))return 'done';const o=effOff(it),t=todayOff();return o<t?'overdue':o===t?'today':'upcoming';}
 const itemsOn=off=>PITEMS.filter(it=>effOff(it)===off);
-function savePlan(){PS.updated=new Date().toISOString();lsSet('gk-plan',PS);if(typeof writeReminderData==='function')writeReminderData();ssPush('plan');}
-function toggleDone(it,v){if(v)PS.done[it.k]=new Date().toISOString();else delete PS.done[it.k];savePlan();refreshPlanUI();}
+function savePlan(){LAYC={};PS.updated=new Date().toISOString();lsSet('gk-plan',PS);if(typeof writeReminderData==='function')writeReminderData();ssPush('plan');}
+function toggleDone(it,v){if(v)PS.done[it.k]=new Date().toISOString();else if(PS.done[it.k]){const a=pYmd(new Date(PS.done[it.k])),b=pToday(),e=effOff(it);delete PS.done[it.k];
+    if(a<b){PS.was=PS.was||{};PS.was[it.k]=[...(PS.was[it.k]||[]),[a,b]];if(isStudy(it)&&e<todayOff())setMove(it,todayOff());}}
+  savePlan();refreshPlanUI();}
+// ---- "Plan moved" message, with Undo
+function shiftNote(){if(!PS.enabled)return null;const td=pToday(),end=()=>fmtD(pAdd(PS.start,planEnd()),{day:'numeric',month:'long',year:'numeric'});
+  const card=(t,s,...b)=>el('section',{class:'card shiftnote'},el('strong',{text:t}),el('p',{class:'hint',text:s}),el('div',{class:'row',style:'margin-top:10px;display:flex;gap:8px;flex-wrap:wrap'},...b));
+  const un=planLayout(todayOff()).missed;
+  if((PS.skipd||{})[td]&&un.includes(td))return card('Today’s study is moved to your next study day',`The timetable now ends on ${end()}.`,
+    el('button',{class:'btn sm',onclick:()=>{delete PS.skipd[td];savePlan();toast('Back to today');refreshPlanUI();}},'Undo'));
+  const seen=lsGet('gk-shift-seen','')||'',ms=un.filter(d=>d>seen&&d<td);if(!ms.length)return null;const n=ms.length,y=pAdd(td,-1);
+  return card(n===1?`${ms[0]===y?'Yesterday':fmtD(ms[0])} was not finished, so the plan moved by 1 study day`:`${n} days were not finished, so the plan moved by ${n} study days`,
+    `Nothing is skipped. The timetable now ends on ${end()}.`,
+    el('button',{class:'btn sm primary',onclick:()=>{lsSet('gk-shift-seen',y);refreshPlanUI();}},'OK'),
+    el('button',{class:'btn sm',onclick:()=>{PS.nos=PS.nos||{};for(let d=ms[0];d<=y;d=pAdd(d,1))PS.nos[d]=1;savePlan();toast('Dates put back');refreshPlanUI();}},'Undo'));}
+function skipToday(){PS.skipd=PS.skipd||{};PS.skipd[pToday()]=1;savePlan();toast('Moved to your next study day');refreshPlanUI();window.scrollTo(0,0);}
+// First run: work that is already overdue moves only if the user agrees
+var PINIT=Date.now();
+async function planInit(){if(PS.from||!PS.enabled)return;const again=()=>setTimeout(()=>planInit().catch(()=>{}),3000),young=Date.now()-PINIT<60000;
+  if(!lsGet('gk-plan',null)||document.querySelector('.modal-bg')||view==='quiz'||busy||LOCK.locked||(young&&(FB.syncing||(FB.user&&!FB.synced))))return again();
+  const t=todayOff(),over=PITEMS.filter(i=>isStudy(i)&&!isDone(i)&&effOff(i)<t);let from=pToday();
+  if(over.length){const ok=await ask('Move your plan forward?',`${over.length} chapter${over.length>1?'s and revisions are':' or revision is'} overdue. The timetable can now move unfinished study to the next day and become longer, so nothing piles up. Tests keep their dates, and the final test stays last.`,'Move my plan');
+    if(PS.from)return;if(ok){from=pAdd(PS.start,Math.max(0,Math.min(...over.map(effOff))));lsSet('gk-shift-seen',pAdd(pToday(),-1));}}
+  PS.from=from;savePlan();refreshPlanUI();}
+setTimeout(()=>planInit().catch(()=>{}),4000);
+// A new day can begin while the app is open
+var PDAY=null;function dayCheck(){const d=pToday();if(PDAY&&PDAY!==d){calMonth=null;writeReminderData();ssPaint();}PDAY=d;}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)dayCheck();});setInterval(dayCheck,60000);
 function refreshPlanUI(){renderList();renderNav();if(view!=='quiz')render();}
 function topicTitle(id){const t=TOPICS.find(x=>x.id===id);return t?t.title.replace(/^FINALE:\s*/,'Finale: '):id;}
 function topicDoc(id){const t=TOPICS.find(x=>x.id===id);return t?t.doc:'';}
@@ -2143,7 +2203,7 @@ async function openModules(){const sw=el('input',{type:'checkbox',class:'switch'
   const rsw=el('input',{type:'checkbox',class:'switch'});rsw.checked=REM.on;const rtime=el('input',{type:'time',class:'field rtime',value:REM.time});
   const canRemind=CAN_SW||isNative();
   const body=el('div',null,
-    el('label',{class:'modrow'},el('div',null,el('strong',{text:'Study plan & timetable'}),el('div',{class:'hint',text:'Adds a Timetable tab with today’s new chapters and revisions, a calendar and progress tracking, and shows plan status on each chapter.'})),sw),
+    el('label',{class:'modrow'},el('div',null,el('strong',{text:'Study plan & timetable'}),el('div',{class:'hint',text:'Adds a Timetable tab with today’s new chapters and revisions, a calendar and progress tracking. If you miss a day, unfinished study moves to the next study day and the plan gets longer.'})),sw),
     el('div',{class:'modrow col'},el('label',{class:'modrow inner'},el('div',null,el('strong',{text:'Daily reminder'}),el('div',{class:'hint',text:canRemind?'A notification like “Day 12: 1 new chapter + 2 revisions · about 40 min”. Works best in the installed app.':'Available on your GitHub site (installed app). Not available inside Claude or the offline file.'})),rsw),
       el('div',{class:'rrow'},el('span',{class:'hint',text:'Remind me at'}),rtime,el('button',{class:'btn sm ghost',disabled:!canRemind,onclick:async()=>{const ok=await setReminder(true,rtime.value);if(ok){rsw.checked=true;const m=reminderText();try{if(isNative())nativeTestNotif(m);else if(SWREG)SWREG.showNotification(m.title,{body:m.body,icon:'icons/icon-192.png',tag:'gk-test'});}catch(e){}toast('Test notification sent');}}},'Send a test'))),
     el('div',{class:'modrow'},el('div',null,el('strong',{text:'Length of the plan'}),el('div',{class:'hint',text:'3 months or 6 months. Your ticks are kept when you change.'})),el('button',{class:'btn sm ghost',onclick:()=>{document.querySelectorAll('.modal-bg').forEach(x=>x.remove());choosePlan();}},(PS.len==='3'?'3':'6')+' months')),
@@ -2159,7 +2219,7 @@ async function openModules(){const sw=el('input',{type:'checkbox',class:'switch'
 // shared item row
 function itemRow(it,opts={}){const st=itemStatus(it);
   const cb=el('input',{type:'checkbox','aria-label':'Mark done'});cb.checked=isDone(it);cb.onchange=()=>planCheck(it,cb);
-  const moved=PS.moves[it.k]!=null;
+  const moved=effOff(it)!==natOff(it);
   const label=it.type==='lab'?el('button',{class:'pi-t lnk2',onclick:()=>labRoute(it.go)},it.text):it.type==='test'?el('span',{class:'pi-t'},el('strong',{text:'Test: '}),it.text):
     el('button',{class:'pi-t lnk2',onclick:()=>it.type==='rev'?startRevision(it):go(it.topic,'notes')},el('span',{class:'pi-id',text:it.topic}),' ',topicTitle(it.topic));
   return el('div',{class:'pi '+st},el('label',{class:'pi-c'},cb),
@@ -2168,22 +2228,22 @@ function itemRow(it,opts={}){const st=itemStatus(it);
       it.topic?el('span',{text:topicDoc(it.topic)}):null,
       opts.showDate?el('span',{text:fmtD(pAdd(PS.start,effOff(it)))}):null,
       st==='overdue'?el('span',{class:'st overdue',text:'Overdue'}):st==='done'?el('span',{class:'st done',text:'Done'}):null,
-      moved?el('span',{class:'mv',text:'moved from '+fmtD(pAdd(PS.start,it.od))}):null)),
+      moved?el('span',{class:'mv',text:'moved from '+fmtD(pAdd(PS.start,natOff(it)))}):null)),
     el('div',{class:'pi-a'},planAction(it,st),
-      opts.toToday&&st==='overdue'?el('button',{class:'btn sm',onclick:()=>{PS.moves[it.k]=todayOff();savePlan();refreshPlanUI();}},'Move to today'):null,
+      opts.toToday&&st==='overdue'?el('button',{class:'btn sm',onclick:()=>{setMove(it,todayOff());savePlan();refreshPlanUI();}},'Move to today'):null,
       el('button',{class:'btn sm ghost',onclick:()=>moveItem(it)},'Move')));}
 async function moveItem(it){const cur=pAdd(PS.start,effOff(it));
-  const inp=el('input',{type:'date',class:'field',value:cur,min:PS.start,max:pAdd(PS.start,365)});
+  const inp=el('input',{type:'date',class:'field',value:cur,min:PS.start,max:pAdd(PS.start,Math.max(365,planEnd()+60))});
   const label=!it.topic?it.text:`${it.topic} ${topicTitle(it.topic)}`;
-  const btns=[{label:'Cancel',value:null}];if(PS.moves[it.k]!=null)btns.push({label:'Reset to planned date',value:'reset'});btns.push({label:'Move',value:'move',primary:true});
+  const btns=[{label:'Cancel',value:null}];if(effOff(it)!==natOff(it))btns.push({label:'Reset to planned date',value:'reset'});btns.push({label:'Move',value:'move',primary:true});
   const v=await modal({title:'Move to another date',body:el('div',null,el('p',{text:label}),el('label',{text:'New date'}),inp),buttons:btns});
-  if(v==='reset'){delete PS.moves[it.k];}
-  else if(v==='move'&&inp.value){const off=pDiff(inp.value,PS.start);if(off<0){tell('Date too early','Pick a date on or after the plan start.');return;}if(off===it.od)delete PS.moves[it.k];else PS.moves[it.k]=off;}
+  if(v==='reset'){if(isFinal(it)){delete PS.moves[it.k];if(PS.mv)delete PS.mv[it.k];}else setMove(it,isStudy(it)?Math.max(natOff(it),todayOff()):natOff(it));}
+  else if(v==='move'&&inp.value){const off=pDiff(inp.value,PS.start);if(off<0){tell('Date too early','Pick a date on or after the plan start.');return;}setMove(it,off);}
   else return;
   savePlan();toast('Moved to '+fmtD(pAdd(PS.start,effOff(it))));refreshPlanUI();}
 async function changeStart(){const inp=el('input',{type:'date',class:'field',value:PS.start});
   const v=await modal({title:'Change plan start date',body:el('div',null,el('p',{text:'Every day in the plan shifts with the start date. Moved chapters keep their position relative to the plan, and ticks are kept.'}),el('label',{text:'Start date'}),inp),buttons:[{label:'Cancel',value:null},{label:'Change',value:'ok',primary:true}]});
-  if(v==='ok'&&inp.value){PS.start=inp.value;calMonth=null;savePlan();toast('Plan now starts '+fmtD(PS.start));refreshPlanUI();}}
+  if(v==='ok'&&inp.value){freezePlan();PS.start=inp.value;calMonth=null;savePlan();toast('Plan now starts '+fmtD(PS.start));refreshPlanUI();}}
 function dayGroups(off,opts={}){const items=itemsOn(off);const box=el('div',{class:'daylist'});
   if(!items.length){box.append(el('p',{class:'empty',text:'Nothing scheduled for this day.'}));return box;}
   [['new','New chapters to learn'],['lab','Practise'],['rev','Revisions'],['test','Test']].forEach(([ty,lab])=>{const its=items.filter(i=>i.type===ty);if(!its.length)return;
@@ -2197,7 +2257,7 @@ function planSidebar(list){if(!PS.enabled)return;const t=todayOff();const its=it
   const nw=its.filter(i=>i.type==='new'),rv=its.filter(i=>i.type==='rev');
   const over=PITEMS.filter(it=>effOff(it)<t&&!isDone(it)).length;
   list.prepend(el('button',{class:'plancard',onclick:goPlan},
-    el('div',{class:'pc-h'},el('strong',{text:t<0?`Plan starts ${fmtD(PS.start)}`:t>=PLAN.days.length&&!its.length?'Plan finished':`Today · Day ${t+1}`}),el('span',{class:'pc-l',text:'Open timetable →'})),
+    el('div',{class:'pc-h'},el('strong',{text:t<0?`Plan starts ${fmtD(PS.start)}`:t>planEnd()&&!its.length?'Plan finished':`Today · Day ${t+1}`}),el('span',{class:'pc-l',text:'Open timetable →'})),
     el('div',{class:'pc-r'},el('span',{text:`New ${nw.filter(isDone).length}/${nw.length}`}),el('span',{text:`Revision ${rv.filter(isDone).length}/${rv.length}`}),
       over?el('span',{class:'pc-o',text:`${over} overdue`}):null)));}
 // topic card
@@ -2219,6 +2279,7 @@ function renderPlan(){const m=$('#main'),w=el('div',{class:'wrap plan'});const t
   w.append(el('div',{class:'meta'},el('span',{class:'pill',text:'Study plan'})),el('h1',{text:'Timetable'}));
   w.append(el('div',{class:'pl-top'},el('span',{text:`Started ${fmtD(PS.start,{day:'numeric',month:'short',year:'numeric'})} · ends ${fmtD(pAdd(PS.start,Math.max(...PITEMS.map(effOff))),{day:'numeric',month:'short',year:'numeric'})}`}),
     el('span',{class:'row gk-plb'},el('button',{class:'btn sm',onclick:()=>choosePlan()},(PS.len==='3'?'3':'6')+'-month plan · Change'),el('button',{class:'btn sm',onclick:changeStart},'Change start date'))));
+  {const sn=shiftNote();if(sn)w.append(sn);}
   const pct=Math.round(dn/tot*100);
   w.append(el('div',{class:'stats'},
     statCard('Overall',pct+'%',`${dn} of ${tot} tasks`,pct),
@@ -2231,9 +2292,10 @@ function renderPlan(){const m=$('#main'),w=el('div',{class:'wrap plan'});const t
     if(t<0)w.append(el('div',{class:'notice',text:`Your plan starts on ${fmtD(PS.start,{weekday:'long',day:'numeric',month:'long'})}. Here’s Day 1:`}));
     const st=dayStat(off);
     w.append(el('section',{class:'card'},el('div',{class:'card-h'},el('h2',{text:t>=0?`Today · Day ${off+1}`:'Day 1'}),el('span',{class:'muted',text:fmtD(ds,{weekday:'long',day:'numeric',month:'long'})}),
-      el('span',{class:'prog'},el('i',{style:`width:${st.n?Math.round(st.d/st.n*100):0}%`}))),dayGroups(off)));
+      el('span',{class:'prog'},el('i',{style:`width:${st.n?Math.round(st.d/st.n*100):0}%`}))),dayGroups(off),
+      t>=0&&PS.from&&!(PS.skipd||{})[pToday()]&&itemsOn(off).some(i=>isStudy(i)&&!isDone(i))?el('div',{class:'row',style:'margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap'},el('button',{class:'btn sm',onclick:skipToday},'Can’t study today'),el('span',{class:'hint',text:'Moves unfinished study to your next study day.'})):null));
     if(over.length){w.append(el('section',{class:'card warn'},el('div',{class:'card-h'},el('h2',{text:`Overdue (${over.length})`}),
-      el('button',{class:'btn sm',onclick:async()=>{if(await ask('Move all overdue to today?',`${over.length} unfinished task(s) from earlier days will move to today.`,'Move all')){over.forEach(it=>PS.moves[it.k]=t);savePlan();refreshPlanUI();}}},'Move all to today')),
+      el('button',{class:'btn sm',onclick:async()=>{if(await ask('Move all overdue to today?',`${over.length} unfinished task(s) from earlier days will move to today.`,'Move all')){over.forEach(it=>setMove(it,t));savePlan();refreshPlanUI();}}},'Move all to today')),
       el('div',{class:'daylist'},...over.sort((a,b)=>effOff(a)-effOff(b)).slice(0,60).map(it=>itemRow(it,{showDate:true,toToday:true})))));}
     const up=el('div',{class:'upnext'});for(let o=off+1;o<=off+3;o++){const s=dayStat(o);if(!s.n)continue;const its=itemsOn(o);
       up.append(el('button',{class:'upd',onclick:()=>{planTab='calendar';selDay=o;calMonth=pAdd(PS.start,o).slice(0,7);render();}},el('strong',{text:fmtD(pAdd(PS.start,o))}),el('span',{text:`Day ${o+1}`}),
@@ -2758,7 +2820,7 @@ if(CAN_SW){navigator.serviceWorker.register('sw.js').then(r=>{SWREG=r;writeRemin
 async function installApp(){if(installEvt){installEvt.prompt();const r=await installEvt.userChoice;installEvt=null;if(r.outcome==='accepted')toast('Installing…');render();return;}
   tell('Install GK Hub',IOS?'On iPhone/iPad: open this site in Safari, tap the Share button, then “Add to Home Screen”.':STANDALONE?'GK Hub is already installed.':CAN_SW?'Open your browser menu (⋮) and choose “Install app” or “Add to Home screen”.':'Installing works on your GitHub site (not inside Claude or the offline file).');}
 const REM=Object.assign({on:false,time:'20:00'},lsGet('gk-remind',{}));
-function reminderPayload(){const days={};if(typeof PS!=='undefined'&&PS.enabled){for(let k=-1;k<15;k++){const d=new Date();d.setDate(d.getDate()+k);const ds=pYmd(d);const off=pDiff(ds,PS.start);if(off<0)continue;const its=itemsOn(off);
+function reminderPayload(){const days={};if(typeof PS!=='undefined'&&PS.enabled){for(let k=-1;k<15;k++){const d=new Date();d.setDate(d.getDate()+k);const ds=pYmd(d);const off=pDiff(ds,PS.start);if(off<0)continue;const lay=planLayout(Math.max(off,todayOff())).pos,its=PITEMS.filter(i=>lay[i.k]===off);
     const pend=its.filter(i=>!isDone(i));days[ds]={day:off+1,n:pend.filter(i=>i.type==='new').length,r:pend.filter(i=>i.type==='rev').length,t:pend.some(i=>i.type==='test')};}}
   return{on:REM.on,time:REM.time,plan:!!(typeof PS!=='undefined'&&PS.enabled),days};}
 async function writeReminderData(){try{pushWidget();}catch(e){}if(isNative()){scheduleNative();return;}if(!CAN_SW||!('caches' in window))return;try{const c=await caches.open('gk-reminder');const old=await c.match('./__reminder.json');let last='';if(old){try{last=(await old.json()).last||'';}catch(e){}}
@@ -3352,7 +3414,7 @@ function startNext(){if(typeof PS==='undefined'||!PS.enabled){goPlan();return;}c
 function itemLabel(it){return it.type==='new'?'Learn · '+topicTitle(it.topic):it.type==='rev'?'Revise · '+topicTitle(it.topic):(it.text||'Test');}
 function widgetDays(){const out=[];if(typeof PS==='undefined'||!PS.enabled)return out;const t0=todayOff();
   for(let k=0;k<15;k++){const off=t0+k;if(off<0)continue;const d=new Date();d.setDate(d.getDate()+k);
-    const its=k===0?PITEMS.filter(it=>effOff(it)<=off&&(effOff(it)===off||!isDone(it))):itemsOn(off);const pend=its.filter(i=>!isDone(i));
+    const lay=planLayout(off).pos;const its=k===0?PITEMS.filter(it=>effOff(it)<=off&&(effOff(it)===off||!isDone(it))):PITEMS.filter(it=>lay[it.k]===off);const pend=its.filter(i=>!isDone(i));
     const n=pend.filter(i=>i.type==='new').length,r=pend.filter(i=>i.type==='rev').length,tt=pend.some(i=>i.type==='test');
     const line=[n?`${n} new chapter${n>1?'s':''}`:'',r?`${r} revision${r>1?'s':''}`:'',tt?'a test':'',pend.some(i=>i.type==='lab')?'a game or news':''].filter(Boolean).join(' + ');
     const nx=pend.slice().sort((a,b)=>effOff(a)-effOff(b))[0];
@@ -3712,7 +3774,7 @@ function renderBackup(){const m=$('#main'),w=el('div',{class:'wrap labs'});const
   m.replaceChildren(w);}
 const PLINFO={'6':['6 months','Recommended. 2 new chapters a week, about 20 minutes a day. The last weeks are for tests, games and news.'],'3':['3 months','Faster. 4 new chapters a week, about 30 minutes a day.']};
 function setPlanLen(n){if(PS.len===n)return;const learned=PITEMS.filter(i=>i.type==='new'&&isDone(i)).length;PS.len=n;alignPlan(learned);}
-function alignPlan(learned){PS.moves={};PS.skip=0;PS.cv=2;buildPlan();
+function alignPlan(learned){PS.moves={};PS.mv={};PS.was={};PS.nos={};PS.skipd={};PS.from=pToday();PS.skip=0;PS.cv=2;buildPlan();
   if(learned){const nx=PITEMS.filter(i=>i.type==='new'&&!isDone(i)).sort((a,b)=>a.od-b.od)[0];if(nx){PS.start=pAdd(pToday(),-nx.od);PS.skip=nx.od;buildPlan();PITEMS.filter(i=>i.od<nx.od&&!isDone(i)).forEach((i,k)=>{PS.moves[i.k]=nx.od+Math.floor(k/2);});}}
   else PS.start=pToday();calMonth=null;selDay=null;openDay=null;savePlan();}
 if(lsGet('gk-plan',null)&&PS.cv!==2)alignPlan(PITEMS.filter(i=>i.type==='new'&&isDone(i)).length);else PS.cv=2;
@@ -3979,7 +4041,7 @@ function renderHome(){const m=$('#main'),w=el('div',{class:'wrap home2'});const 
   if(on)w.append(el('section',{class:'card hcard'},el('div',{class:'card-h'},el('h2',{text:'Today'}),el('span',{class:'muted',text:its.length?`${its.length-left.length} of ${its.length} done`:''}),el('button',{class:'lnk',onclick:goPlan},'Timetable →')),rest.length?el('div',{class:'daylist'},...rest.slice(0,6).map(i=>itemRow(i))):el('p',{class:'muted h2-none',text:its.length?'Only the chapter above today.':'Nothing planned today. Enjoy the free day, or play a short round.'})));
   const weak=TOPICS.filter(isWeak);if(weak.length)w.append(el('section',{class:'card hcard'},el('div',{class:'card-h'},el('h2',{text:'Needs another look'})),el('div',{class:'chips'},...weak.slice(0,6).map(t=>el('button',{class:'chip weak',onclick:()=>go(t.id)},ttl(t))))));
   const grid=el('div',{class:'h2-s'});DOCS.forEach(d=>{const ts=TOPICS.filter(t=>t.doc===d.name);if(!ts.length)return;const dn=ts.filter(t=>{const i=learnItem(t.id);return i?isDone(i):practised(t);}).length;const nx=ts.find(t=>{const i=learnItem(t.id);return!(i?isDone(i):practised(t));})||ts[0];grid.append(el('button',{type:'button',style:`--c:var(${d.v})`,onclick:()=>go(nx.id,'notes')},el('i',{text:SICO[d.name]||'📘'}),el('span',null,el('strong',{text:d.name}),el('small',{text:`${dn} of ${ts.length}`}))));});
-  w.append(el('h3',{class:'sub',text:on?`Subjects · ${learned} of ${nw.length} chapters learned`:'Subjects'}),grid);m.replaceChildren(w);}
+  w.append(el('h3',{class:'sub',text:on?`Subjects · ${learned} of ${nw.length} chapters learned`:'Subjects'}),grid);m.replaceChildren(w);if(on){const sn=shiftNote();if(sn)w.querySelector('.h2-top').after(sn);}}
 function recentTests(){const att=store.attempts.filter(a=>TOPICS.some(t=>t.id===a.topic)).sort((a,b)=>b.ts-a.ts).slice(0,5);const rc=el('section',{class:'card hcard'},el('div',{class:'card-h'},el('h2',{text:'Recent tests'}),el('span',{class:'muted',text:`${store.attempts.length} taken · streak ${streakDays()}`})));if(att.length)rc.append(el('div',{class:'recent'},...att.map(a=>el('button',{class:'rrow',onclick:()=>go(a.topic,'practice')},el('span',{class:'rt',text:ttl(TOPICS.find(t=>t.id===a.topic))}),el('span',{class:'muted',text:ago(a.ts)}),el('span',{class:'score '+(a.pct>=90?'g':a.pct>=70?'a':'r'),text:a.pct+'%'})))));else rc.append(el('p',{class:'muted',text:'Your test results will show up here.'}));return rc;}
 addEventListener('scroll',()=>{const e=document.getElementById('chEnd');document.body.classList.toggle('at-end',!!e&&e.getBoundingClientRect().top<innerHeight);},{passive:true});
 
