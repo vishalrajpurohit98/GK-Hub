@@ -1,7 +1,7 @@
 name: Build Android APK
 
 # Builds the Android app from www/ and android/.
-# With the signing secrets: a signed GKHub.apk on the Releases page (tag apk-latest).
+# With the signing secrets: a signed StudyHub.apk on the Releases page (tag apk-latest).
 # Without them: a test APK under this run's Artifacts. See README, step 3.
 
 on:
@@ -73,7 +73,7 @@ jobs:
           if [ -z "$KEYSTORE_B64" ]; then
             echo "::warning::No signing key set, so this is a test APK with a throwaway key. It can't update an installed app. See README, step 3."
             build assembleDebug
-            cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/GKHub-test.apk"
+            cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/StudyHub-test.apk"
             echo "signed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -86,7 +86,7 @@ jobs:
             # Fingerprints of the key files, to say which secret is wrong without showing either.
             case "$(sha256sum "$ANDROID_KEYSTORE_FILE" | cut -d' ' -f1)" in
               e1c369cd1e05ced9072cc337204e35ddabb566a590937419bb70c5022d2c92ff) echo "::error::ANDROID_KEYSTORE_BASE64 is correct, but ANDROID_KEYSTORE_PASSWORD is not the password of this key." ;;
-              927451e3df7b81a0a0e6164a5a1539c08c849a3596f8dc3fbc72f9c93c911d39) echo "::error::ANDROID_KEYSTORE_BASE64 holds the Study Hub key. Replace it with the GK Hub one." ;;
+              927451e3df7b81a0a0e6164a5a1539c08c849a3596f8dc3fbc72f9c93c911d39) echo "::error::ANDROID_KEYSTORE_BASE64 holds the key of the old Tech Project Manager app. Replace it with this app's own key (the GK Hub one)." ;;
               *) echo "::error::ANDROID_KEYSTORE_BASE64 is incomplete or is a different key. Copy the whole line again." ;;
             esac
             exit 1
@@ -94,9 +94,9 @@ jobs:
           ANDROID_KEY_ALIAS=$(printf '%s\n' "$LIST" | awk -F', ' '/PrivateKeyEntry/{print $1; exit}')
           export ANDROID_KEY_ALIAS
           build assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/GKHub.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/StudyHub.apk"
           BT=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -1)
-          CERT=$("$BT/apksigner" verify --print-certs "$GITHUB_WORKSPACE/GKHub.apk" | awk '/certificate SHA-256 digest/{print $NF; exit}')
+          CERT=$("$BT/apksigner" verify --print-certs "$GITHUB_WORKSPACE/StudyHub.apk" | awk '/certificate SHA-256 digest/{print $NF; exit}')
           if [ "$CERT" = "$INSTALLED_CERT" ]; then
             echo "Signed with the same key as GK Hub 1.2.2: installs as an update." >> "$GITHUB_STEP_SUMMARY"
           else
@@ -110,8 +110,8 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: GKHub-apk
-          path: GKHub*.apk
+          name: StudyHub-apk
+          path: StudyHub*.apk
           if-no-files-found: error
 
       - name: Publish on the Releases page
@@ -120,6 +120,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete apk-latest --yes --cleanup-tag 2>/dev/null || true
-          gh release create apk-latest GKHub.apk --target "$GITHUB_SHA" \
-            --title "GK Hub $APP_VERSION_NAME (build $APP_VERSION_CODE)" \
-            --notes "Download GKHub.apk on your phone and open it to install."
+          gh release create apk-latest StudyHub.apk --target "$GITHUB_SHA" \
+            --title "Study Hub $APP_VERSION_NAME (build $APP_VERSION_CODE)" \
+            --notes "Download StudyHub.apk on your phone and open it to install."

@@ -1,4 +1,4 @@
-# GK Hub
+# Study Hub
 
 One web app (`www/`) that runs as a website on GitHub Pages and as an Android app.
 Pushing to `main` updates both.
@@ -6,10 +6,14 @@ Pushing to `main` updates both.
 It has two sides, chosen with the **Tech | GK** switch at the top of the main screens (in the side menu on
 wide screens):
 
-- **GK**: general knowledge, 10 subjects, games, map quiz, news diary. This is GK Hub as before.
-- **Tech**: the Tech Project Manager course (Study Hub), 6 subjects, 48 chapters, 960 questions.
+- **GK**: general knowledge, 10 subjects, games, map quiz, news diary. This was the GK Hub app.
+- **Tech**: the Tech Project Manager course, 6 subjects, 48 chapters, 960 questions.
 
-Each side has its own subjects, timetable, scores and stars. See *The two sides* below.
+Each side (track) has its own subjects, timetable, scores and stars. The app has one name, one sign-in and
+the same five tabs on both sides. See *The two sides* below.
+
+The repository, the website address and the Android package keep the name GK Hub, so that the site link and
+app updates keep working.
 
 | Folder or file | What it is |
 |---|---|
@@ -65,13 +69,13 @@ installs straight over the old one. To get the base64 text in Windows PowerShell
    finished run within a day.
 3. Paste the contents of `ANDROID_KEYSTORE_BASE64.txt` into the secret of that name.
 4. Keep `gkhub-release.jks` and the password somewhere safe. Every later update needs them.
-5. On each phone, **make a backup in GK Hub first** and save it outside the app. Then uninstall the old
+5. On each phone, **make a backup in the app first** and save it outside the app. Then uninstall the old
    app, install the new one and restore the backup. Uninstalling erases the progress on that phone.
 
 ### 4. Get the APK
 
-Actions > **Build Android APK** > Run workflow. The APK is on the repository's **Releases** page, `GKHub.apk`. Without a signing key you get
-`GKHub-test.apk` under the run's Artifacts instead, which can't update an installed app.
+Actions > **Build Android APK** > Run workflow. The APK is on the repository's **Releases** page, `StudyHub.apk`. Without a signing key you get
+`StudyHub-test.apk` under the run's Artifacts instead, which can't update an installed app.
 
 ## Signing in
 
@@ -94,7 +98,7 @@ saves the choice and reloads the page into the other side. Neither app's study l
 | Saved on the device under | `sh-…` and `mcq-…` | `gk-…` and `gq-…` |
 | Saved in the cloud under | `gkhub/{you}/tech-…` | `gkhub/{you}/…` (unchanged) |
 | Timetable | 90 days | 3 or 6 months |
-| Middle tab | Interview | Play |
+| Practise tab opens | Interview prep | Games, news diary, quick reference |
 
 Shared by both sides: sign-in, dark mode, the AI tutor key and model, voice and text-size settings, the
 fingerprint lock, the daily reminder time.
@@ -104,7 +108,15 @@ fingerprint lock, the daily reminder time.
 - **Daily reminder and home-screen widget** name both sides when both have a timetable, for example
   *Tech: 1 new chapter + 1 revision · GK: 1 revision*. Each side notes its coming days when it is open, so
   a side that has not been opened for two weeks drops out until it is opened again.
-- **The dot on the switch** means the other side has timetable work left today.
+- **The dot on the switch** means the other side has timetable work left today. Home also shows a card,
+  for example *Tech today: a test · about 15 min*, that switches to it.
+- **Search** on the Learn tab also lists matching chapters of the other side, under *In Tech* or *In GK*.
+  Tapping one switches side and opens the chapter.
+- **Account** has the same layout on both sides: sign-in, then *Whole app* (daily reminder, dark mode, AI
+  tutor, backup, install), then *This track*. Backup itself lives on the GK side; opened from Tech it
+  comes back to Tech when you leave it.
+- **Links from the Android widget, shortcuts and the read-aloud notice** use `gkhub://`. Both sides follow
+  them, and a link to a chapter of the other side switches side.
 
 ### Bringing in progress from the old Tech Project Manager app
 
@@ -135,4 +147,8 @@ same saved data.
   then change `CH_VER` in `www/index.html` to any new value so that browsers fetch the new copy.
 - **Colours and look:** in `www/index.html`, search for `modern-ui`. Each side has its own; the first lines hold every colour, for light and dark mode.
 - **Reminder wording:** `remindText` is in the loader and, as a copy, in `www/sw.js`. Change both.
+- **Icon:** `design/icon.svg` is the drawing. The PNG sizes in `www/icons/` and in
+  `android/app/src/main/res/` (launcher icons, splash screens, `ic_launcher_foreground.xml`) were made from it.
+- **Backup files** still carry the marker `GK Hub` inside and are saved under `Documents/GKHub` on the phone,
+  so that backups made before the rename keep restoring. Do not change either.
 - **Building on your computer:** `npm ci`, `npx cap sync android`, then open `android/` in Android Studio.

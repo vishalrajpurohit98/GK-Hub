@@ -1248,7 +1248,7 @@ public class ListenService extends Service implements AudioManager.OnAudioFocusC
             return;
         }
         NotificationChannel m = new NotificationChannel(CHANNEL, "Reading aloud", 2);
-        m.setDescription("Controls while GK Hub reads a chapter aloud");
+        m.setDescription("Controls while Study Hub reads a chapter aloud");
         m.setShowBadge(false);
         ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).createNotificationChannel(m);
     }
@@ -1260,7 +1260,7 @@ public class ListenService extends Service implements AudioManager.OnAudioFocusC
     private Notification buildNotification() {
         String str;
         Config config = this.cfg;
-        String str2 = config == null ? "GK Hub" : config.title;
+        String str2 = config == null ? "Study Hub" : config.title;
         Config config2 = this.cfg;
         int size = config2 == null ? 0 : config2.segments.size();
         String str3 = "preparing".equals(this.state) ? "Getting the next part ready…" : "paused".equals(this.state) ? "Paused" : "Reading";

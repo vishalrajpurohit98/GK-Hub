@@ -14,7 +14,7 @@
         android:id="@+id/w_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="GK Hub"
+        android:text="Study Hub"
         android:maxLines="1"
         android:letterSpacing="0.04"/>
     <TextView

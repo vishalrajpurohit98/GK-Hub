@@ -74,7 +74,7 @@ async function dailyReminder() {
   const [h, m] = String(p.time || '20:00').split(':').map(Number);
   if (!p.on || p.last === today || now.getHours() * 60 + now.getMinutes() < h * 60 + m) return;
   const d = (p.days || {})[today];
-  const msg = remindText(p.name || 'GK Hub', p.side || 'GK', p.plan && d ? d : null, p.other || null, today, 'text');
+  const msg = remindText(p.name || 'Study Hub', p.side || 'GK', p.plan && d ? d : null, p.other || null, today, 'text');
   await self.registration.showNotification(msg.title, { body: msg.body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'gk-daily', data: { url: './#timetable' } });
   p.last = today;
   await c.put('./__reminder.json', new Response(JSON.stringify(p), { headers: { 'Content-Type': 'application/json' } }));

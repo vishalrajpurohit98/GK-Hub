@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Study Hub and GK Hub</title>
+<title>Study Hub</title>
 <script>
 /* Hub loader: decides which app runs on this page load (Tech = Study Hub, GK = GK Hub).
    Only one app runs at a time. Switching saves the choice and reloads the page. */
@@ -48,13 +48,26 @@
     return{title:name,body:ownLabel+': '+line(own)+' · '+o.label+': '+line(od)+end(mins(own)+mins(od))};}
   function otherInfo(){var o=seen(other);return{label:LABEL[other],plan:!!(o&&o.plan),days:(o&&o.plan&&o.days)||{}};}
 
+  /* The other track's chapters: its built-in ones from the page, plus any the learner imported there. */
+  var BLOCK={tech:'tech-topics',gk:'topics'},PRE={tech:'sh-',gk:'gk-'},otherList=null;
+  function otherTopics(){if(otherList)return otherList;var l=[];
+    try{JSON.parse(document.getElementById(BLOCK[other]).textContent).forEach(function(t){l.push({id:t.id,doc:t.doc,title:String(t.title||'').replace(/^FINALE:\s*/,'Finale: '),raw:t.notes||''});});}catch(e){}
+    try{var c=JSON.parse(store.getItem(PRE[other]+'custom')||'null');((c&&c.topics)||[]).forEach(function(t){if(!t.deleted)l.push({id:t.id,doc:t.doc,title:t.title||'Untitled',html:t.html||''});});}catch(e){}
+    return otherList=l;}
+
   var KEEP={home:1,learn:1,timetable:1,progress:1};
   window.HUB={space:space,other:other,label:LABEL,
-    go:function(s,to){if(s!=='tech'&&s!=='gk'||s===space)return;remember(s);
+    /* switch track. to: where to land (a screen name or a chapter id). back: come back here when that screen is left */
+    go:function(s,to,back){if(s!=='tech'&&s!=='gk'||s===space)return;remember(s);
+      try{if(back)store.setItem('hub-return',space);else store.removeItem('hub-return');}catch(e){}
       var h=(location.hash||'').slice(1);to='#'+(to||(KEEP[h]?h:'home'));
       try{history.replaceState(null,'',to);}catch(e){try{location.hash=to;}catch(x){}}
       location.reload();},
-    otherInfo:otherInfo,
+    otherInfo:otherInfo,otherSeen:function(){return seen(other);},otherTopics:otherTopics,
+    hasOther:function(id){return otherTopics().some(function(t){return t.id===id;});},
+    chUrl:"data/ch/all.json?v=b594ea0b3c",
+    backupNote:function(){var b=null;try{b=JSON.parse(store.getItem('gk-backup')||'null');}catch(e){}
+      return'Both tracks in one file. '+(b&&b.last?'Last backup: '+new Date(b.last).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'No backup yet');},
     /* text of one day's reminder. kind 'native' = Android notification (null means: none that day), 'text' = web */
     remind:function(name,plan,day,ds,kind){return remindText(name,LABEL[space],plan&&day?day:null,otherInfo(),ds,kind);},
     /* home-screen widget: add the other side's line to each day */
@@ -68,7 +81,7 @@
         y.free=!!(a.free&&b.free);y.done=!y.free&&!!((a.done||a.free)&&(b.done||b.free));y.next=a.next||b.next||'';return y;});
       return w;}};
   var root=document.documentElement;root.setAttribute('data-space',space);
-  document.title=space==='tech'?'Study Hub — Notes & Practice Tests':'GK Hub — Notes & Practice Tests';
+  document.title='Study Hub — Notes & Practice Tests';
   try{
     /* settings both apps share live under the gk- names; bring a Study Hub value across once if GK Hub has none */
     ["theme", "ai-provider", "gemini-key", "gemini-model", "gemini-models", "gemini-preview", "groq-key", "groq-model", "groq-models", "tts", "tts-models", "listen2", "listen-keytip", "lock", "remind", "remind-last", "fs", "reader", "edtip", "side-off", "upd-check", "upd-skip"].forEach(function(k){if(store.getItem('gk-'+k)==null){var v=store.getItem('sh-'+k);if(v!=null)store.setItem('gk-'+k,v);}});
@@ -89,7 +102,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-<meta name="apple-mobile-web-app-title" content="GK Hub">
+<meta name="apple-mobile-web-app-title" content="Study Hub">
 <style data-space="tech">
 :root{
   color-scheme:light;
@@ -2588,6 +2601,10 @@ html#mbs#mbs#mbs .hub-sw button:focus-visible{outline:2px solid var(--accent);ou
 html#mbs#mbs#mbs .hub-sw .hub-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--bad)}
 html#mbs#mbs#mbs .mnav .hub-sw{display:none}
 @media(min-width:901px){html#mbs#mbs#mbs main .hub-sw{display:none}html#mbs#mbs#mbs .mnav .hub-sw{display:grid;margin:0 4px 16px}}
+/* results from the other track under the Learn search, and the other track's card on Home */
+html#mbs#mbs#mbs .hub-also{margin-top:18px}
+html#mbs#mbs#mbs .hub-also .item .hub-doc{display:block;font-size:12.5px;color:var(--muted);font-weight:500;margin-top:2px}
+html#mbs#mbs#mbs .hub-today{margin-top:14px}
 </style>
 <script>
 /* Each app keeps its own stylesheets; only the running app's are switched on. */
@@ -2623,7 +2640,7 @@ document.querySelectorAll('style[data-space]').forEach(function(s){s.media=s.get
 <template id="hub-shell-gk">
 <header class="topbar">
   <button class="iconbtn menu-btn" id="menuBtn" aria-label="Show chapters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-  <div class="logo"><i><svg viewBox="26 26 56 56" fill="none" stroke="currentColor" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M58.37 33.46A21 21 0 1 0 75 54H56"/><circle cx="72.77" cy="38.25" r="6.2" fill="currentColor" stroke="none"/></svg></i>GK Hub</div>
+  <div class="logo"><i><svg viewBox="8 6 56 56" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M46.5 24.5c-1.7-3.7-5.5-5.7-10.4-5.7-6 0-10.3 3-10.3 7.7 0 10 21.2 4.7 21.2 15.3 0 5-4.5 8.2-10.9 8.2-5.4 0-9.5-2.3-11.2-6.5"/></svg></i>Study Hub</div>
   <div class="spacer"></div>
   <span class="overall" id="overall"></span>
   <button class="iconbtn" id="dlDoc" title="Download notes as Word or PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 14h6M9 18h6"/></svg><span class="dl-label">Notes</span></button>
@@ -4338,11 +4355,11 @@ function openExternal(url){const S=SN();if(S&&S.openUrl)S.openUrl({url}).catch((
 
 // ---------- studyhub:// links: app shortcuts, widget, notifications
 var LAST_ROUTE={u:'',t:0};
-function routeUrl(u){const m=/^studyhub:\/\/([^/?#]*)\/?([^?#]*)/i.exec(u||'');if(!m)return;const now=Date.now();if(LAST_ROUTE.u===u&&now-LAST_ROUTE.t<2500)return;LAST_ROUTE={u,t:now};
+function routeUrl(u){const m=/^(?:studyhub|gkhub):\/\/([^/?#]*)\/?([^?#]*)/i.exec(u||'');if(!m)return;const now=Date.now();if(LAST_ROUTE.u===u&&now-LAST_ROUTE.t<2500)return;LAST_ROUTE={u,t:now};
   if(LOCK.locked){LOCK.after=()=>routeUrl(u);return;}
   const a=m[1].toLowerCase(),b=decodeURIComponent(m[2]||'');
   try{if(a==='today'||a==='plan')goPlan();else if(a==='quick')startQuick();else if(a==='resume')resumeLast();else if(a==='start')startNext();
-    else if(a==='chapter'&&b){if(TOPICS.some(t=>t.id===b)&&current!==b)go(b,'notes');}else if(a==='progress')goProgress();}catch(e){console.warn('route',e);}}
+    else if(a==='chapter'&&b){if(TOPICS.some(t=>t.id===b)){if(current!==b)go(b,'notes');}else if(HUB.hasOther(b))HUB.go(HUB.other,b);}else if(a==='progress')goProgress();}catch(e){console.warn('route',e);}}
 function resumeLast(){const ids=Object.entries(READPOS).filter(([id,v])=>TOPICS.some(t=>t.id===id)&&v&&v.p<0.97).sort((x,y)=>(y[1].ts||0)-(x[1].ts||0));
   if(!ids.length){toast('Nothing to continue yet · here’s today’s plan');goPlan();return;}const[id,s]=ids[0];go(id,'notes');
   setTimeout(()=>{const g=notesGeom();if(g)window.scrollTo({top:Math.max(0,g.top+g.h*s.p-90)});const c=document.getElementById('resumeChip');if(c)c.remove();},450);}
@@ -4732,7 +4749,7 @@ function openDiagram(v){const src=v.querySelector('svg:not(.uii)');if(!src)retur
   addEventListener('keydown',esc);document.body.append(bg);}
 document.addEventListener('click',e=>{const v=e.target.closest&&e.target.closest('.dg-view');if(!v||ED.card||ED.whole||document.body.classList.contains('ed-mode')||!v.querySelector('svg')||v.closest('.dgf,.rd-body'))return;openDiagram(v);});
 // ================= Modern look: line icons and shared pieces =================
-const MI={"search": "<circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"M20 20l-4-4\"/>", "back": "<path d=\"M15 5l-7 7 7 7\"/>", "next": "<path d=\"M9 5l7 7-7 7\"/>", "check": "<path d=\"M5 12.5l4.5 4.5L19 7.5\"/>", "x": "<path d=\"M6 6l12 12M18 6L6 18\"/>", "star": "<path d=\"M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z\"/>", "dots": "<circle cx=\"5\" cy=\"12\" r=\"1\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/>", "sound": "<path d=\"M4 10v4h4l5 4V6L8 10zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11\"/>", "cards": "<rect x=\"4\" y=\"7\" width=\"12\" height=\"14\" rx=\"2.500\"/><path d=\"M8 3.500h9.500A2.500 2.500 0 0 1 20 6v11\"/>", "list": "<path d=\"M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01\"/>", "redo": "<path d=\"M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5\"/>", "globe": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18\"/>", "chip": "<rect x=\"6.500\" y=\"6.500\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M10 3v3.500M14 3v3.500M10 17.500V21M14 17.500V21M3 10h3.500M3 14h3.500M17.500 10H21M17.500 14H21\"/>", "book": "<path d=\"M6 3.500h12.500v17H6a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM4 18a2 2 0 0 1 2-1.500h12.500\"/>", "quest": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 16.700h.01\"/>", "bell": "<path d=\"M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4\"/>", "cloud": "<path d=\"M7 18.500a4 4 0 0 1-.5-8 6 6 0 0 1 11.500 1.500 3.300 3.300 0 0 1-.5 6.500z\"/>", "file": "<path d=\"M6 3.500h8l4.500 4.500v12.500H6zM14 3.500V8h4.500\"/>", "up": "<path d=\"M12 16V4M7 9l5-5 5 5M4 20h16\"/>", "down": "<path d=\"M12 4v12M7 11l5 5 5-5M4 20h16\"/>", "moon": "<path d=\"M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z\"/>", "spark": "<path d=\"M12 3l2 6.500L20.500 12 14 14l-2 7-2-7-6.500-2L10 9.500z\"/>", "cal": "<rect x=\"3.500\" y=\"5\" width=\"17\" height=\"15.500\" rx=\"3\"/><path d=\"M3.500 10h17M8 3v4M16 3v4\"/>", "mic": "<rect x=\"9\" y=\"3\" width=\"6\" height=\"11\" rx=\"3\"/><path d=\"M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3\"/>", "home": "<path d=\"M3 11l9-7 9 7M5.500 9.500V20h13V9.500M10 20v-6h4v6\"/>", "learn": "<path d=\"M12 6.500C10 5 7 4.500 3 5v13c4-.5 7 0 9 1.500 2-1.500 5-2 9-1.500V5c-4-.5-7 0-9 1.500zM12 6.500v13\"/>", "bars": "<path d=\"M4 20h16M7 16v-4M12 16V6M17 16V9\"/>", "phone": "<rect x=\"6.500\" y=\"3\" width=\"11\" height=\"18\" rx=\"2.500\"/><path d=\"M11 18h2\"/>", "user": "<circle cx=\"12\" cy=\"8.500\" r=\"4\"/><path d=\"M4.500 20c1-4 4-6 7.500-6s6.500 2 7.500 6\"/>", "trash": "<path d=\"M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5\"/>", "lock": "<rect x=\"5\" y=\"11\" width=\"14\" height=\"9.500\" rx=\"2.500\"/><path d=\"M8 11V8a4 4 0 0 1 8 0v3\"/>", "plug": "<path d=\"M9 3v5M15 3v5M6.500 8h11v3a5.500 5.500 0 0 1-11 0zM12 16.500V21\"/>", "shield": "<path d=\"M12 3l7.500 3v5.500c0 5-3.200 8-7.500 9.500-4.300-1.500-7.500-4.500-7.500-9.500V6zM9 12l2.200 2.200L15.200 10\"/>", "code": "<path d=\"M8 7.500L3.500 12 8 16.500M16 7.500l4.500 4.500-4.500 4.500M13.500 5l-3 14\"/>"};
+const MI={"play": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M10 8.500l5.500 3.500-5.500 3.500z\"/>", "search": "<circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"M20 20l-4-4\"/>", "back": "<path d=\"M15 5l-7 7 7 7\"/>", "next": "<path d=\"M9 5l7 7-7 7\"/>", "check": "<path d=\"M5 12.5l4.5 4.5L19 7.5\"/>", "x": "<path d=\"M6 6l12 12M18 6L6 18\"/>", "star": "<path d=\"M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z\"/>", "dots": "<circle cx=\"5\" cy=\"12\" r=\"1\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/>", "sound": "<path d=\"M4 10v4h4l5 4V6L8 10zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11\"/>", "cards": "<rect x=\"4\" y=\"7\" width=\"12\" height=\"14\" rx=\"2.500\"/><path d=\"M8 3.500h9.500A2.500 2.500 0 0 1 20 6v11\"/>", "list": "<path d=\"M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01\"/>", "redo": "<path d=\"M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5\"/>", "globe": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18\"/>", "chip": "<rect x=\"6.500\" y=\"6.500\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M10 3v3.500M14 3v3.500M10 17.500V21M14 17.500V21M3 10h3.500M3 14h3.500M17.500 10H21M17.500 14H21\"/>", "book": "<path d=\"M6 3.500h12.500v17H6a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM4 18a2 2 0 0 1 2-1.500h12.500\"/>", "quest": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 16.700h.01\"/>", "bell": "<path d=\"M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4\"/>", "cloud": "<path d=\"M7 18.500a4 4 0 0 1-.5-8 6 6 0 0 1 11.500 1.500 3.300 3.300 0 0 1-.5 6.500z\"/>", "file": "<path d=\"M6 3.500h8l4.500 4.500v12.500H6zM14 3.500V8h4.500\"/>", "up": "<path d=\"M12 16V4M7 9l5-5 5 5M4 20h16\"/>", "down": "<path d=\"M12 4v12M7 11l5 5 5-5M4 20h16\"/>", "moon": "<path d=\"M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z\"/>", "spark": "<path d=\"M12 3l2 6.500L20.500 12 14 14l-2 7-2-7-6.500-2L10 9.500z\"/>", "cal": "<rect x=\"3.500\" y=\"5\" width=\"17\" height=\"15.500\" rx=\"3\"/><path d=\"M3.500 10h17M8 3v4M16 3v4\"/>", "mic": "<rect x=\"9\" y=\"3\" width=\"6\" height=\"11\" rx=\"3\"/><path d=\"M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3\"/>", "home": "<path d=\"M3 11l9-7 9 7M5.500 9.500V20h13V9.500M10 20v-6h4v6\"/>", "learn": "<path d=\"M12 6.500C10 5 7 4.500 3 5v13c4-.5 7 0 9 1.500 2-1.500 5-2 9-1.500V5c-4-.5-7 0-9 1.500zM12 6.500v13\"/>", "bars": "<path d=\"M4 20h16M7 16v-4M12 16V6M17 16V9\"/>", "phone": "<rect x=\"6.500\" y=\"3\" width=\"11\" height=\"18\" rx=\"2.500\"/><path d=\"M11 18h2\"/>", "user": "<circle cx=\"12\" cy=\"8.500\" r=\"4\"/><path d=\"M4.500 20c1-4 4-6 7.500-6s6.500 2 7.500 6\"/>", "trash": "<path d=\"M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5\"/>", "lock": "<rect x=\"5\" y=\"11\" width=\"14\" height=\"9.500\" rx=\"2.500\"/><path d=\"M8 11V8a4 4 0 0 1 8 0v3\"/>", "plug": "<path d=\"M9 3v5M15 3v5M6.500 8h11v3a5.500 5.500 0 0 1-11 0zM12 16.500V21\"/>", "shield": "<path d=\"M12 3l7.500 3v5.500c0 5-3.200 8-7.500 9.500-4.300-1.500-7.500-4.500-7.500-9.500V6zM9 12l2.200 2.200L15.200 10\"/>", "code": "<path d=\"M8 7.500L3.500 12 8 16.500M16 7.500l4.500 4.500-4.500 4.500M13.500 5l-3 14\"/>"};
 function mi(n,s=20){const v=document.createElementNS('http://www.w3.org/2000/svg','svg');v.setAttribute('viewBox','0 0 24 24');v.setAttribute('width',s);v.setAttribute('height',s);v.setAttribute('class','mi');v.setAttribute('aria-hidden','true');v.innerHTML=MI[n]||'';return v;}
 const put=(n,...k)=>{n.append(...k.flat().filter(x=>x!=null&&x!==false));return n;};
 const mLogo=()=>{const i=el('span',{class:'mlogo','aria-hidden':'true'});i.innerHTML='<svg viewBox="0 0 72 72" width="100%" height="100%"><rect width="72" height="72" rx="19" fill="#4353FF"/><path d="M46.500 24.500c-1.700-3.700-5.500-5.700-10.400-5.700-6 0-10.300 3-10.300 7.700 0 10 21.200 4.700 21.200 15.300 0 5-4.500 8.200-10.900 8.200-5.400 0-9.500-2.300-11.200-6.500" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 58.500h32" stroke="#FFC53D" stroke-width="4.500" stroke-linecap="round"/></svg>';return i;};
@@ -4770,7 +4787,7 @@ function startNext(){if(typeof PS==='undefined'||!PS.enabled){goPlan();return;}c
 function renderNav(){navWrap.replaceChildren();document.body.classList.add('has-modenav');const iv=view==='interview'||(view==='topic'&&tab==='interview');
   const tb=(ic,l,on,fn,dot,x)=>el('button',{type:'button',class:x||null,'aria-selected':String(on),onclick:()=>fn()},el('i',null,mi(ic,21),dot?el('span',{class:'mdot'}):null),el('span',{text:l}),dot?el('span',{style:'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)',text:`${dot} left today`}):null);
   const acc=['account','settings','signin','import','starred'].includes(view);
-  navWrap.append(el('div',{class:'mnav-l'},mLogo(),'Study Hub'),tb('home','Home',view==='home',goHome),tb('learn','Learn',!iv&&['learn','topic','quiz','setview','revise'].includes(view),goLearn),tb('mic','Interview',iv,()=>goInterview()),
+  navWrap.append(el('div',{class:'mnav-l'},mLogo(),'Study Hub'),tb('home','Home',view==='home',goHome),tb('learn','Learn',!iv&&['learn','topic','quiz','setview','revise'].includes(view),goLearn),tb('play','Practise',iv,()=>goInterview()),
     ...(PS.enabled?[tb('cal','Timetable',view==='plan',goPlan,pendLabel())]:[]),tb('bars','Progress',view==='progress',goProgress),tb('user','Account',acc,()=>goView('account'),false,'mnav-w'));}
 // ---------- Learn: subjects, search and one subject
 var LSUB=null;
@@ -4961,11 +4978,7 @@ function renderAccount(){const m=$('#main'),w=el('div',{class:'wrap'}),u=FB.user
   const at=FB.synced?FB.synced.toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}):'';const side=(ic,a,b,c)=>el('div',{style:'display:flex;gap:12px;align-items:center;margin-bottom:14px'},mTile(ic,c,'lg'),el('div',{style:'min-width:0'},el('strong',{style:'font-size:17px;overflow-wrap:anywhere',text:a}),el('div',{class:'mnote',style:'margin:0',text:b})));
   put(w,mBar('Account',goHome),el('section',{class:'mcard'},u?[side('cloud',u.email||u.displayName,FB.syncing?'Syncing…':at?'Last synced '+at:'Not synced yet','good'),el('div',{class:'two',style:'display:grid;grid-template-columns:1fr 1fr;gap:10px'},el('button',{type:'button',class:'btn primary',disabled:FB.syncing,onclick:syncNow},'Sync now'),el('button',{type:'button',class:'btn',onclick:async()=>{if(!isNative()){accountMenu(u);return;}if(await ask('Signed in',`${u.email||u.displayName}\nYour progress syncs to your account. Sign out on this device?`,'Sign out')){await FB.A.signOut(FB.auth);toast('Signed out');}}},'Manage'))]:
       [side('cloud',FB.error?'Sync is off':'Not signed in','Progress is saved on this device only'),cfg&&!FB.error?el('button',{type:'button',class:'btn primary wide',onclick:()=>goView('signin')},'Sign in to sync'):null]),
-    mRows(mRow({lead:mTile('cal'),t:'Plan and reminders',s:(PS.enabled?'90-day plan is on':'Study plan is off')+(REM.on?` · reminder at ${timeLabel(REM.time)}`:' · no reminder'),on:()=>goView('settings')}),
-      mRow({lead:mTile('moon'),t:'Dark mode',tag:'label',r:mSwitch(dark,'Dark mode',()=>{toggleTheme();})}),mRow({lead:mTile('star'),t:'Starred',s:`${Object.keys(STARS.topics).length} chapters, ${Object.keys(STARS.questions).length} questions`,on:goStarred}),
-      mRow({lead:mTile('spark'),t:'AI tutor',s:aiReady()?'Ready':'Needs your own free Gemini or Groq key',on:()=>{openAI('',current);if(!aiReady())renderAI('settings');}})),
-    mRows(mRow({lead:mTile('up','mute'),t:'Import a Word file',s:'Add your own chapters',on:goImport}),mRow({lead:mTile('down','mute'),t:'Download notes',s:'Word, PDF or Excel',on:dlMenu}),mRow({lead:mTile('cloud','mute'),t:'Backup and restore',s:'One file for Tech and GK',on:()=>HUB.go('gk','backup')}),cfg?mRow({lead:mTile('cloud','mute'),t:'Bring in old progress',s:'From the Tech Project Manager app',on:hubImport}):null,
-      isNative()||STANDALONE?null:mRow({lead:mTile('phone','mute'),t:'Install as an app',s:IOS?'In Safari: Share, then “Add to Home Screen”':'Its own icon and full screen',on:installApp})));m.replaceChildren(w);}
+    mHead('Whole app'),mRows(mRow({lead:mTile('bell'),t:'Daily reminder',s:REM.on?`Every day at ${timeLabel(REM.time)}, for both tracks`:'Off',on:()=>goView('settings')}),mRow({lead:mTile('moon'),t:'Dark mode',tag:'label',r:mSwitch(dark,'Dark mode',()=>{toggleTheme();})}),mRow({lead:mTile('spark'),t:'AI tutor',s:aiReady()?'Ready':'Optional, needs your own free Gemini or Groq key',on:()=>{openAI('',current);if(!aiReady())renderAI('settings');}}),mRow({lead:mTile('cloud'),t:'Backup and restore',s:HUB.backupNote(),on:()=>HUB.go('gk','backup',true)}),isNative()||STANDALONE?null:mRow({lead:mTile('phone','mute'),t:'Install as an app',s:IOS?'In Safari: Share, then “Add to Home Screen”':'Its own icon and full screen',on:installApp})),mHead('This track: Tech'),mRows(mRow({lead:mTile('cal'),t:'Timetable',s:PS.enabled?'90-day plan is on':'Timetable is off',on:()=>goView('settings')}),mRow({lead:mTile('star'),t:'Starred',s:`${Object.keys(STARS.topics).length} chapters, ${Object.keys(STARS.questions).length} questions`,on:goStarred}),mRow({lead:mTile('up','mute'),t:'Import a Word file',s:'Add your own chapters',on:goImport}),mRow({lead:mTile('down','mute'),t:'Download notes',s:'Word, PDF or Excel',on:dlMenu}),cfg?mRow({lead:mTile('cloud','mute'),t:'Bring in old progress',s:'From the Tech Project Manager app',on:hubImport}):null));m.replaceChildren(w);}
 async function syncNow(){if(!FB.user||FB.syncing)return;FB.syncing=true;renderAuth();let bad=null;try{await syncBase(fbBase(FB.user.uid));FB.synced=new Date();}catch(e){bad=e;}FB.syncing=false;renderAuth();
   if(bad)tell('Couldn’t sync',fbOffline(bad)?'Check your internet connection and try again.':(bad.message||'Please try again.'));else toast('Synced');}
 function renderSettings(){const m=$('#main'),w=el('div',{class:'wrap'}),can=CAN_SW||isNative();const tm=el('input',{type:'time',class:'field',style:'width:auto','aria-label':'Reminder time'});tm.value=REM.time;tm.disabled=!can;
@@ -5520,7 +5533,7 @@ function wPara(content,{style,ind,shade,brk,spacingAfter}={}){let pp='';if(style
   return `<w:p>${pp?'<w:pPr>'+pp+'</w:pPr>':''}${content}</w:p>`;}
 async function buildDocx(docName){const B=await resolveImages(blocksFor(docName));const IMGS=[];const SH={key:'EDF1FF',think:'F3EEFF',ex:'EAF4FD',rem:'FFF5DF',mine:'E6F6EE'};let body='';
   for(const b of B){
-    if(b.k==='title'){body+=wPara(wRun({t:docName}),{style:'Title'});body+=wPara(wRun({t:'Study notes — exported from GK Hub on '+new Date().toLocaleDateString(),i:true}));}
+    if(b.k==='title'){body+=wPara(wRun({t:docName}),{style:'Title'});body+=wPara(wRun({t:'Study notes — exported from Study Hub on '+new Date().toLocaleDateString(),i:true}));}
     else if(b.k==='h1')body+=wPara(wRun({t:b.t}),{style:'Heading1',brk:b.brk});
     else if(b.k==='h2')body+=wPara(wRun({t:b.t}),{style:'Heading2'});
     else if(b.k==='p')body+=wPara(b.runs.map(wRun).join(''));
@@ -5572,7 +5585,7 @@ async function buildPdf(docName){const B0=await resolveImages(blocksFor(docName)
   const SIZE=10.5,LH=15;
   const B=B0;
   for(const b of B){
-    if(b.k==='title'){pdf.setFont('helvetica','bold');pdf.setFontSize(26);pdf.setTextColor(31,42,68);pdf.text(pdfSafe(docName),M,y+20);y+=44;pdf.setFont('helvetica','italic');pdf.setFontSize(10);pdf.setTextColor(107,115,133);pdf.text('Study notes - exported from GK Hub on '+new Date().toLocaleDateString(),M,y);y+=24;}
+    if(b.k==='title'){pdf.setFont('helvetica','bold');pdf.setFontSize(26);pdf.setTextColor(31,42,68);pdf.text(pdfSafe(docName),M,y+20);y+=44;pdf.setFont('helvetica','italic');pdf.setFontSize(10);pdf.setTextColor(107,115,133);pdf.text('Study notes - exported from Study Hub on '+new Date().toLocaleDateString(),M,y);y+=24;}
     else if(b.k==='h1'){if(b.brk){pdf.addPage();y=M;}else need(40);pdf.setFont('helvetica','bold');pdf.setFontSize(17);pdf.setTextColor(59,91,219);const ls=pdf.splitTextToSize(pdfSafe(b.t),CW);ls.forEach(l=>{need(22);pdf.text(l,M,y+6);y+=22;});y+=6;}
     else if(b.k==='h2'){need(34);y+=8;pdf.setFont('helvetica','bold');pdf.setFontSize(12.5);pdf.setTextColor(20,24,36);pdf.splitTextToSize(pdfSafe(b.t),CW).forEach(l=>{need(18);pdf.text(l,M,y);y+=18;});y+=2;}
     else if(b.k==='p'){drawLines(layout(b.runs,SIZE,CW),M,SIZE,LH);y+=5;}
@@ -5796,7 +5809,7 @@ function groqSettings(box){
     el('details',{class:'fl-help'},el('summary',{text:'How to get a free Groq key'}),el('ol',null,
       el('li',{text:'Open console.groq.com and sign in with Google, GitHub or email.'}),
       el('li',{text:'Click “API Keys” in the menu, then “Create API Key”.'}),
-      el('li',{text:'Give it a name (e.g. GK Hub), create it and copy the key — it is shown only once.'}),
+      el('li',{text:'Give it a name (e.g. Study Hub), create it and copy the key — it is shown only once.'}),
       el('li',{text:'Paste it above and click “Save key & load models”.'}))));
   if(HOSTED)box.append(el('div',{class:'aip-err'},el('p',{text:'Inside Claude, this page can’t connect to Groq. Groq works on your GitHub site and in the offline copy.'})));}
 function settingsView(){const box=el('div',{class:'aip-b aip-s'});
@@ -6166,7 +6179,7 @@ async function manageCustom(t){const ct=CUSTOM.topics.find(x=>x.id===t.id);if(!c
   const title=el('input',{class:'field',value:ct.title});const diff=el('select',{class:'field'},...['Easy','Medium','Hard'].map(d=>el('option',{value:d},d)));diff.value=ct.diff||'Medium';
   const v=await modal({title:'Imported chapter',body:el('div',null,el('label',{text:'Title'}),title,el('label',{text:'Difficulty'}),diff,el('p',{class:'hint',style:'margin-top:10px',text:`Subject: ${ct.doc}`})),buttons:[{label:'Delete chapter',value:'del'},{label:'Cancel',value:null},{label:'Save',value:'ok',primary:true}]});
   if(v==='ok'){ct.title=title.value.trim()||ct.title;ct.diff=diff.value;ct.updated=new Date().toISOString();saveCustom([ct.id]);applyCustom();renderList();render();}
-  else if(v==='del'){if(await ask('Delete this chapter?',`“${ct.title}” and its notes will be removed from your GK Hub.`,'Delete'))deleteCustomTopic(ct.id);}}
+  else if(v==='del'){if(await ask('Delete this chapter?',`“${ct.title}” and its notes will be removed from your Study Hub.`,'Delete'))deleteCustomTopic(ct.id);}}
 // ---- import wizard
 let IMP=null;
 function loadMammoth(){if(window.mammoth)return Promise.resolve(window.mammoth);return new Promise((res,rej)=>{const s=document.createElement('script');s.src='vendor/ajax_libs_mammoth_1.8.0_mammoth.browser.min.js';s.onload=()=>res(window.mammoth);s.onerror=()=>rej(new Error('load'));document.head.append(s);});}
@@ -6414,20 +6427,20 @@ if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{if(document.
 let installEvt=null;const STANDALONE=isNative()||matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(view==='account')render();});
-addEventListener('appinstalled',()=>{installEvt=null;toast('GK Hub installed 🎉');if(view==='home')render();});
+addEventListener('appinstalled',()=>{installEvt=null;toast('Study Hub installed 🎉');if(view==='home')render();});
 const CAN_SW=!isNative()&&!HOSTED&&'serviceWorker' in navigator&&/^https?:/.test(location.protocol)&&!!document.querySelector('link[rel=manifest]');
 let SWREG=null;
 if(CAN_SW){navigator.serviceWorker.register('sw.js').then(r=>{SWREG=r;writeReminderData();checkReminder();}).catch(()=>{});
-  navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='updated'&&!window.__updShown){window.__updShown=true;const b=el('div',{class:'upd-bar'},el('span',{text:'A new version of GK Hub is ready.'}),el('button',{class:'btn sm primary',onclick:()=>location.reload()},'Reload'));document.body.append(b);}});}
+  navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='updated'&&!window.__updShown){window.__updShown=true;const b=el('div',{class:'upd-bar'},el('span',{text:'A new version of Study Hub is ready.'}),el('button',{class:'btn sm primary',onclick:()=>location.reload()},'Reload'));document.body.append(b);}});}
 async function installApp(){if(installEvt){installEvt.prompt();const r=await installEvt.userChoice;installEvt=null;if(r.outcome==='accepted')toast('Installing…');render();return;}
-  tell('Install GK Hub',IOS?'On iPhone/iPad: open this site in Safari, tap the Share button, then “Add to Home Screen”.':STANDALONE?'GK Hub is already installed.':CAN_SW?'Open your browser menu (⋮) and choose “Install app” or “Add to Home screen”.':'Installing works on your GitHub site (not inside Claude or the offline file).');}
+  tell('Install Study Hub',IOS?'On iPhone/iPad: open this site in Safari, tap the Share button, then “Add to Home Screen”.':STANDALONE?'Study Hub is already installed.':CAN_SW?'Open your browser menu (⋮) and choose “Install app” or “Add to Home screen”.':'Installing works on your GitHub site (not inside Claude or the offline file).');}
 const REM=Object.assign({on:false,time:'20:00'},lsGet('gk-remind',{}));
 function reminderPayload(){const days={};if(typeof PS!=='undefined'&&PS.enabled){for(let k=-1;k<15;k++){const d=new Date();d.setDate(d.getDate()+k);const ds=pYmd(d);const off=pDiff(ds,PS.start);if(off<0)continue;const lay=planLayout(Math.max(off,todayOff())).pos,its=PITEMS.filter(i=>lay[i.k]===off);
     const pend=its.filter(i=>!isDone(i));days[ds]={day:off+1,n:pend.filter(i=>i.type==='new').length,r:pend.filter(i=>i.type==='rev').length,t:pend.some(i=>i.type==='test')};}}
   return{on:REM.on,time:REM.time,plan:!!(typeof PS!=='undefined'&&PS.enabled),days};}
 async function writeReminderData(){try{pushWidget();}catch(e){}if(isNative()){scheduleNative();return;}if(!CAN_SW||!('caches' in window))return;try{const c=await caches.open('gk-reminder');const old=await c.match('./__reminder.json');let last='';if(old){try{last=(await old.json()).last||'';}catch(e){}}
-  const p=reminderPayload();p.last=last;p.name='GK Hub';p.side=HUB.label[HUB.space];p.other=HUB.otherInfo();await c.put('./__reminder.json',new Response(JSON.stringify(p),{headers:{'Content-Type':'application/json'}}));}catch(e){}}
-function reminderText(){const p=reminderPayload(),ds=pYmd(new Date());return HUB.remind('GK Hub',p.plan,p.days[ds],ds,'text');}
+  const p=reminderPayload();p.last=last;p.name='Study Hub';p.side=HUB.label[HUB.space];p.other=HUB.otherInfo();await c.put('./__reminder.json',new Response(JSON.stringify(p),{headers:{'Content-Type':'application/json'}}));}catch(e){}}
+function reminderText(){const p=reminderPayload(),ds=pYmd(new Date());return HUB.remind('Study Hub',p.plan,p.days[ds],ds,'text');}
 async function checkReminder(){if(!REM.on||!('Notification' in window)||Notification.permission!=='granted')return;const[h,mi]=REM.time.split(':').map(Number);const now=new Date();if(now.getHours()*60+now.getMinutes()<h*60+mi)return;
   const today=pYmd(now);let last=lsGet('gk-remind-last','');try{const c=await caches.open('gk-reminder');const r=await c.match('./__reminder.json');if(r){const j=await r.json();if((j.last||'')>last)last=j.last;}}catch(e){}
   if(last===today)return;const m=reminderText();try{if(SWREG)await SWREG.showNotification(m.title,{body:m.body,icon:'icons/icon-192.png',badge:'icons/icon-192.png',tag:'gk-daily',data:{url:'./#timetable'}});else new Notification(m.title,{body:m.body});}catch(e){}
@@ -6604,7 +6617,7 @@ function afterTopic(){readBar();nsAfter();const g=notesGeom();if(!g)return;const
 // ---------- Android app: saving files, reminders, read-aloud, sign-in
 async function blobB64(blob){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>rej(r.error);r.readAsDataURL(blob);});}
 async function nativeSave(filename,blob){const FS=CP('Filesystem'),SH=CP('Share');
-  if(!FS){tell('Download didn’t complete','Saving files needs the latest GK Hub app.');return false;}
+  if(!FS){tell('Download didn’t complete','Saving files needs the latest Study Hub app.');return false;}
   try{const data=await blobB64(blob);let saved='';
     try{await FS.writeFile({path:'GKHub/'+filename,data,directory:'DOCUMENTS',recursive:true});saved='Documents/GKHub';}catch(e){}
     const share=async()=>{const c=await FS.writeFile({path:filename,data,directory:'CACHE'});if(SH)await SH.share({title:filename,files:[c.uri],dialogTitle:'Open, save or send '+filename});};
@@ -6612,15 +6625,15 @@ async function nativeSave(filename,blob){const FS=CP('Filesystem'),SH=CP('Share'
     else if(SH)await share();else{tell('Download didn’t complete','This phone didn’t allow saving the file.');return false;}
     return true;}catch(e){if(!/cancel/i.test(String(e&&(e.message||e))))tell('Download didn’t complete',(e&&e.message)||'Please try again.');return false;}}
 async function nativeReminder(on,time){REM.on=on;REM.time=time||REM.time;lsSet('gk-remind',REM);const LN=CP('LocalNotifications');
-  if(!LN){REM.on=false;lsSet('gk-remind',REM);tell('Not available','Reminders need the latest GK Hub app.');return false;}
+  if(!LN){REM.on=false;lsSet('gk-remind',REM);tell('Not available','Reminders need the latest Study Hub app.');return false;}
   if(on){let p=await LN.checkPermissions().catch(()=>({display:'denied'}));if(p.display!=='granted')p=await LN.requestPermissions().catch(()=>({display:'denied'}));
-    if(p.display!=='granted'){REM.on=false;lsSet('gk-remind',REM);tell('Notifications are blocked','Allow notifications for GK Hub in your phone’s Settings → Apps → GK Hub → Notifications, then turn the reminder on again.');return false;}}
+    if(p.display!=='granted'){REM.on=false;lsSet('gk-remind',REM);tell('Notifications are blocked','Allow notifications for Study Hub in your phone’s Settings → Apps → Study Hub → Notifications, then turn the reminder on again.');return false;}}
   await scheduleNative();return true;}
 async function scheduleNative(){const LN=CP('LocalNotifications');if(!LN)return;
   try{const pend=await LN.getPending();if(pend&&pend.notifications&&pend.notifications.length)await LN.cancel({notifications:pend.notifications.map(n=>({id:n.id}))});}catch(e){}
   if(!REM.on)return;const[h,mi]=String(REM.time||'20:00').split(':').map(Number);const p=reminderPayload();const list=[];
   for(let k=0;k<14;k++){const d=new Date();d.setDate(d.getDate()+k);d.setHours(h,mi,0,0);if(d<=new Date())continue;const day=p.days[pYmd(d)];
-    const m=HUB.remind('GK Hub',p.plan,day,pYmd(d),'native');if(!m)continue;const title=m.title,body=m.body;
+    const m=HUB.remind('Study Hub',p.plan,day,pYmd(d),'native');if(!m)continue;const title=m.title,body=m.body;
     list.push({id:7000+k,title,body,schedule:{at:d},smallIcon:'ic_stat_study',iconColor:'#4353FF',extra:{url:'#timetable'}});}
   if(list.length){try{await LN.schedule({notifications:list});}catch(e){}}}
 async function nativeTestNotif(m){const LN=CP('LocalNotifications');if(!LN)return;
@@ -6650,7 +6663,7 @@ async function setAppPassword(u){const pw=el('input',{class:'field',type:'passwo
     buttons:[{label:'Cancel',value:null},{label:'Save password',value:true,primary:true}]});
   if(!v)return;if(pw.value.length<6)return tell('Password too short','Use at least 6 characters.');if(pw.value!==pw2.value)return tell('Passwords don’t match','Type the same password twice.');
   try{if(has)await FB.A.updatePassword(u,pw.value);else await FB.A.linkWithCredential(u,FB.A.EmailAuthProvider.credential(u.email,pw.value));
-    tell('App password saved',`In the GK Hub Android app, tap Sign in and use ${u.email} with this password.`);}catch(e){authErr(e);}}
+    tell('App password saved',`In the Study Hub Android app, tap Sign in and use ${u.email} with this password.`);}catch(e){authErr(e);}}
 async function accountMenu(u){const at=FB.synced?FB.synced.toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}):'not yet';
   const v=await modal({title:'Signed in',body:el('div',null,el('p',null,el('strong',{text:u.email||u.displayName})),el('p',{class:'hint',text:`Last synced: ${at}. Use this same account on your other devices.`})),
     buttons:[{label:'Sign out',value:'out'},...(isNative()?[]:[{label:'Set app password',value:'pw'}]),{label:'Sync now',value:'sync',primary:true}]});
@@ -6856,7 +6869,7 @@ async function checkUpdate(manual){return;if(!isNative())return;const now=Date.n
   catch(e){if(manual)tell('Couldn’t check for updates','Check your internet connection and try again.');}}
 function showUpdate(latest,mine,url){const old=document.getElementById('appUpd');if(old)old.remove();
   const bar=el('div',{class:'upd-bar',id:'appUpd',role:'status'},el('span',{text:`Update available: build ${latest} (you have ${mine}).`}),
-    el('button',{class:'btn sm primary',onclick:()=>{openExternal(url);bar.remove();tell('Downloading the update','When the download finishes, open GKHub.apk and tap Update. Your progress stays on the phone.');}},'Download'),
+    el('button',{class:'btn sm primary',onclick:()=>{openExternal(url);bar.remove();tell('Downloading the update','When the download finishes, open StudyHub.apk and tap Update. Your progress stays on the phone.');}},'Download'),
     el('button',{class:'btn sm ghost',onclick:()=>{lsSet('gk-upd-skip',latest);bar.remove();}},'Later'));document.body.append(bar);}
 function openExternal(url){const S=SN();if(S&&S.openUrl)S.openUrl({url}).catch(()=>window.open(url,'_blank'));else window.open(url,'_blank');}
 
@@ -6866,7 +6879,7 @@ function routeUrl(u){const m=/^gkhub:\/\/([^/?#]*)\/?([^?#]*)/i.exec(u||'');if(!
   if(LOCK.locked){LOCK.after=()=>routeUrl(u);return;}
   const a=m[1].toLowerCase(),b=decodeURIComponent(m[2]||'');
   try{if(a==='today'||a==='plan')goPlan();else if(a==='quick')startQuick();else if(a==='resume')resumeLast();else if(a==='start')startNext();
-    else if(a==='chapter'&&b){if(TOPICS.some(t=>t.id===b)&&current!==b)go(b,'notes');}else if(a==='progress')goProgress();else if(a==='labs')goLabs();}catch(e){console.warn('route',e);}}
+    else if(a==='chapter'&&b){if(TOPICS.some(t=>t.id===b)){if(current!==b)go(b,'notes');}else if(HUB.hasOther(b))HUB.go(HUB.other,b);}else if(a==='progress')goProgress();else if(a==='labs')goLabs();}catch(e){console.warn('route',e);}}
 function resumeLast(){const ids=Object.entries(READPOS).filter(([id,v])=>TOPICS.some(t=>t.id===id)&&v&&v.p<0.97).sort((x,y)=>(y[1].ts||0)-(x[1].ts||0));
   if(!ids.length){toast('Nothing to continue yet · here’s today’s plan');goPlan();return;}const[id,s]=ids[0];go(id,'notes');
   setTimeout(()=>{const g=notesGeom();if(g)window.scrollTo({top:Math.max(0,g.top+g.h*s.p-90)});const c=document.getElementById('resumeChip');if(c)c.remove();},450);}
@@ -6933,7 +6946,7 @@ async function nativeListen(startAt){const S=SN();const body=document.getElement
   TP={native:true,chunks,segs,i:Math.max(0,Math.min(segs.length-1,startAt||0)),playing:true,id:current,state:'preparing',src:mode};drawPlayer(true);hlSeg();
   const models=mode==='natural'?await ttsModels():[];if(!TP||!TP.native)return;
   const myTP=TP;clearTimeout(window.__lsWatch);window.__lsWatch=setTimeout(()=>{if(TP===myTP&&TP&&TP.native&&!TP.played&&TP.playing)listenFallback('Reading with the simple reader');},mode==='natural'?30000:9000);
-  try{await S.listenStart({title:t?t.title.replace(/^FINALE:\s*/,''):'GK Hub',chapterId:current,segments:segs.map(s=>s.text),index:TP.i,mode,key:mode==='natural'?AI.key:'',models,voice:LV.voice,phoneVoice:LV.phoneVoice||'',speed:LV.speed});}
+  try{await S.listenStart({title:t?t.title.replace(/^FINALE:\s*/,''):'Study Hub',chapterId:current,segments:segs.map(s=>s.text),index:TP.i,mode,key:mode==='natural'?AI.key:'',models,voice:LV.voice,phoneVoice:LV.phoneVoice||'',speed:LV.speed});}
   catch(e){listenFallback('Reading with the simple reader');}}
 var LSN=false;
 function listenEvents(){const S=SN();if(LSN||!S||!S.addListener)return;LSN=true;
@@ -6964,7 +6977,7 @@ function nlDraw(full){let p=document.getElementById('ttsbar');if(!TP){if(p)p.rem
     el('button',{class:'rd-btn',title:'Next part','aria-label':'Next part',onclick:()=>nlJump(1)},'⏭'),sp,vs,el('span',{class:'tts-who muted',text:who}),
     el('button',{class:'rd-btn',title:'Stop','aria-label':'Stop',onclick:()=>stopListen()},'✕'));}
 
-// ---------- Share to GK Hub (text, links and PDFs from other apps)
+// ---------- Share to Study Hub (text, links and PDFs from other apps)
 const PDFJS='vendor/ajax_libs_pdf.js_3.11.174_pdf.min.js',PDFW='vendor/ajax_libs_pdf.js_3.11.174_pdf.worker.min.js';
 // Export tools come from a CDN on the web. If one failed to load (first visit offline, flaky network), try again on demand.
 var LIBS={XLSX:'vendor/ajax_libs_xlsx_0.18.5_xlsx.full.min.js',JSZip:'vendor/ajax_libs_jszip_3.10.1_jszip.min.js'};
@@ -6994,9 +7007,9 @@ async function handleShare(d){if(LOCK.locked){LOCK.after=()=>handleShare(d);retu
       pdfText(f.data).then(r=>{ta.value=(ta.value?ta.value+'\n\n':'')+r.text;info.textContent=r.text?`${f.name||'PDF'} · ${r.pages} page${r.pages>1?'s':''}${r.cut?' · first part only (long PDF)':''}. You can edit the text below.`:`No text found in “${f.name}”. It may be a scanned image.`;})
         .catch(()=>{info.textContent='Couldn’t read text from this PDF.';});}
     else if(/^text\//i.test(f.mime||'')){try{ta.value=(ta.value?ta.value+'\n\n':'')+b64Text(f.data);}catch(e){}}
-    else info.textContent=`“${f.name||'This file'}” can’t be added. GK Hub takes text, links and PDFs.`;}
+    else info.textContent=`“${f.name||'This file'}” can’t be added. Study Hub takes text, links and PDFs.`;}
   const sel=chapterSelect(lsGet('gk-share-last','')||current||'');
-  const v=await modal({title:'Add to GK Hub',body:el('div',{class:'share-body'},el('label',{text:'Chapter'}),sel,info,el('label',{text:'Text for My notes'}),ta),buttons:[{label:'Cancel',value:null},{label:'Add to My notes',value:'add',primary:true}]});
+  const v=await modal({title:'Add to Study Hub',body:el('div',{class:'share-body'},el('label',{text:'Chapter'}),sel,info,el('label',{text:'Text for My notes'}),ta),buttons:[{label:'Cancel',value:null},{label:'Add to My notes',value:'add',primary:true}]});
   if(v!=='add')return;const text=ta.value.trim();if(!text){toast('Nothing to add');return;}const id=sel.value;lsSet('gk-share-last',id);
   const rec=noteRec(id);const stamp=new Date().toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
   rec.mine=((rec.mine||'')+`\n\n— Shared ${stamp}${src?' · '+src:''}\n${text}`).trim();persistNote(id,true);
@@ -7011,9 +7024,9 @@ async function bioAuth(reason){const B=BIO();if(!B)return true;LOCK.busy=true;
   try{await B.internalAuthenticate({reason,androidTitle:reason,androidSubtitle:'Use your fingerprint, face or phone PIN',allowDeviceCredential:true,androidConfirmationRequired:false,cancelTitle:'Cancel'});return true;}
   catch(e){return false;}finally{setTimeout(()=>{LOCK.busy=false;},800);}}
 function lockScreen(){LOCK.locked=true;if(document.getElementById('appLock'))return;document.documentElement.classList.add('app-locked');
-  document.body.append(el('div',{id:'appLock',class:'app-lock',role:'dialog','aria-label':'GK Hub is locked'},el('div',{class:'al-box'},Object.assign(el('div',{class:'al-logo'}),{innerHTML:document.querySelector('.logo i').innerHTML}),el('h2',{text:'GK Hub is locked'}),
+  document.body.append(el('div',{id:'appLock',class:'app-lock',role:'dialog','aria-label':'Study Hub is locked'},el('div',{class:'al-box'},Object.assign(el('div',{class:'al-logo'}),{innerHTML:document.querySelector('.logo i').innerHTML}),el('h2',{text:'Study Hub is locked'}),
     el('p',{class:'muted',text:'Use your fingerprint, face or phone PIN to open.'}),el('button',{class:'btn primary',onclick:()=>unlock()},'Unlock'))));}
-async function unlock(){if(LOCK.busy)return;if(await bioAuth('Unlock GK Hub'))unlocked();}
+async function unlock(){if(LOCK.busy)return;if(await bioAuth('Unlock Study Hub'))unlocked();}
 function unlocked(){LOCK.locked=false;LOCK.bg=0;const o=document.getElementById('appLock');if(o)o.remove();document.documentElement.classList.remove('app-locked');const f=LOCK.after;LOCK.after=null;if(f)setTimeout(f,50);}
 async function setLock(on,sw){if(on){const st=await bioState();if(!st.ok){if(sw)sw.checked=false;tell('Can’t turn on the lock',st.why);return;}
     if(!(await bioAuth('Turn on fingerprint lock'))){if(sw)sw.checked=false;return;}}
@@ -7166,14 +7179,14 @@ const b64d=s=>{const b=atob(s),a=new Uint8Array(b.length);for(let i=0;i<b.length
 async function bkKey(pw,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
 async function bkLock(o,pw){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await bkKey(pw,salt),new TextEncoder().encode(JSON.stringify(o)));return{app:'GK Hub',format:1,created:o.created,locked:true,salt:b64e(salt),iv:b64e(iv),box:b64e(ct)};}
 async function bkOpen(o,pw){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(o.iv)},await bkKey(pw,b64d(o.salt)),b64d(o.box));return JSON.parse(new TextDecoder().decode(pt));}
-function bkName(){const d=new Date();return`GKHub-backup-${pYmd(d)}-${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}.json`;}
+function bkName(){const d=new Date();return`StudyHub-backup-${pYmd(d)}-${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}.json`;}
 async function bkSave(){const p1=el('input',{class:'field',type:'password',placeholder:'Password (optional)',autocomplete:'new-password','aria-label':'Password'}),p2=el('input',{class:'field',type:'password',placeholder:'Repeat the password',autocomplete:'new-password','aria-label':'Repeat the password'});
   const v=await modal({title:'Back up now',body:el('div',null,el('p',{text:'Creates one file with your scores, notes, highlights and timetables from both Tech and GK, plus the games and news diary. AI keys and the fingerprint-lock setting are not included.'}),p1,p2,el('p',{class:'hint',text:'If you set a password, the file can only be opened with it. It cannot be recovered.'})),buttons:[{label:'Cancel',value:null},{label:'Create backup',value:true,primary:true}]});
   if(!v)return;if(p1.value!==p2.value){tell('Passwords don’t match','Type the same password twice.');return;}
   let o=bkData();try{if(p1.value)o=await bkLock(o,p1.value);}catch(e){tell('Backup not created','This device could not lock the file. Try again without a password.');return;}
   const ok=await saveBlob(bkName(),new Blob([JSON.stringify(o)],{type:'application/json'}));if(ok){BK.last=Date.now();lsSet('gk-backup',BK);toast('Backup created ✓');if(view==='backup')render();}}
 function bkPick(){const f=el('input',{type:'file',style:'display:none'});f.onchange=async()=>{const x=f.files&&f.files[0];f.remove();if(x)bkRestore(await x.text().catch(()=>''));};document.body.append(f);f.click();}
-async function bkRestore(txt){let o;try{o=JSON.parse(txt);}catch(e){}if(!o||o.app!=='GK Hub'||(!o.data&&!o.locked)){tell('Not a GK Hub backup','Choose a file whose name starts with GKHub-backup or auto-backup.');return;}
+async function bkRestore(txt){let o;try{o=JSON.parse(txt);}catch(e){}if(!o||o.app!=='GK Hub'||(!o.data&&!o.locked)){tell('Not a Study Hub backup','Choose a file whose name starts with StudyHub-backup, GKHub-backup or auto-backup.');return;}
   if(o.locked){const pw=el('input',{class:'field',type:'password',placeholder:'Backup password','aria-label':'Backup password'});const v=await modal({title:'This backup is locked',body:el('div',null,el('p',{text:'Enter the password you chose when you created it.'}),pw),buttons:[{label:'Cancel',value:null},{label:'Open',value:true,primary:true}]});if(!v)return;try{o=await bkOpen(o,pw.value);}catch(e){tell('Wrong password','The file could not be opened with this password. Nothing was changed.');return;}}
   const when=new Date(o.created);const v=await modal({title:'Restore this backup?',body:el('div',null,el('p',{text:'Created '+(isNaN(when)?'on an unknown date':when.toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}))}),el('p',{text:bkStats(o.data)}),el('p',{class:'hint',text:'Replace: this phone will match the backup exactly. Merge: keeps what is on this phone and adds what is missing.'})),buttons:[{label:'Cancel',value:null},{label:'Merge',value:'merge'},{label:'Replace',value:'replace',primary:true}]});
   if(!v)return;const before=bkData().data;const good=k=>/^(gk-|gq-|sh-|mcq-)/.test(k)&&!BK_SKIP.test(k)&&typeof o.data[k]==='string',hasTech=Object.keys(o.data).some(k=>/^(sh-|mcq-)/.test(k));
@@ -7413,7 +7426,7 @@ document.addEventListener('click',e=>{const v=e.target.closest&&e.target.closest
 const MI={"search": "<circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"M20 20l-4-4\"/>", "back": "<path d=\"M15 5l-7 7 7 7\"/>", "next": "<path d=\"M9 5l7 7-7 7\"/>", "check": "<path d=\"M5 12.5l4.5 4.5L19 7.5\"/>", "x": "<path d=\"M6 6l12 12M18 6L6 18\"/>", "star": "<path d=\"M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z\"/>", "dots": "<circle cx=\"5\" cy=\"12\" r=\"1\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/>", "sound": "<path d=\"M4 10v4h4l5 4V6L8 10zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11\"/>", "cards": "<rect x=\"4\" y=\"7\" width=\"12\" height=\"14\" rx=\"2.500\"/><path d=\"M8 3.500h9.500A2.500 2.500 0 0 1 20 6v11\"/>", "list": "<path d=\"M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01\"/>", "redo": "<path d=\"M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5\"/>", "globe": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18\"/>", "map": "<path d=\"M9 4L3.500 6.500V20L9 17.500l6 2.500 5.500-2.500V4L15 6.500zM9 4v13.500M15 6.500V20\"/>", "bulb": "<path d=\"M9 17.500a6.500 6.500 0 1 1 6 0V19H9zM10 22h4\"/>", "column": "<path d=\"M4 9l8-5 8 5zM6 9v9M12 9v9M18 9v9M4 20.500h16\"/>", "flag": "<path d=\"M5 21V4M5 5h13l-3 4 3 4H5\"/>", "scale": "<path d=\"M12 4v16M7 20h10M5 7h14M5 7l-2.500 6h5zM19 7l-2.500 6h5z\"/>", "coin": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8.500 8h7M8.500 11.500h7M9 8c5 0 5 7 0 7l5 3\"/>", "flask": "<path d=\"M10 3.500h4M10.500 3.500v6L5 19a1.500 1.500 0 0 0 1.500 2h11A1.500 1.500 0 0 0 19 19l-5.500-9.500v-6M8 15h8\"/>", "heart": "<path d=\"M12 20C4 14.500 3 10.500 4.500 7.500 6.500 4 10.500 5 12 8c1.500-3 5.500-4 7.500-.5C21 10.500 20 14.500 12 20z\"/>", "chip": "<rect x=\"6.500\" y=\"6.500\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M10 3v3.500M14 3v3.500M10 17.500V21M14 17.500V21M3 10h3.500M3 14h3.500M17.500 10H21M17.500 14H21\"/>", "mask": "<path d=\"M4 5c5 2 11 2 16 0v7c0 5-4 8-8 8s-8-3-8-8zM8.500 10.500h2M13.500 10.500h2M9 14.500c2 1.500 4 1.500 6 0\"/>", "news": "<rect x=\"4\" y=\"4.500\" width=\"16\" height=\"15\" rx=\"2.500\"/><path d=\"M8 9h8M8 12.500h8M8 16h4\"/>", "book": "<path d=\"M6 3.500h12.500v17H6a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM4 18a2 2 0 0 1 2-1.500h12.500\"/>", "quest": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 16.700h.01\"/>", "bell": "<path d=\"M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4\"/>", "cloud": "<path d=\"M7 18.500a4 4 0 0 1-.5-8 6 6 0 0 1 11.500 1.500 3.300 3.300 0 0 1-.5 6.500z\"/>", "file": "<path d=\"M6 3.500h8l4.500 4.500v12.500H6zM14 3.500V8h4.500\"/>", "up": "<path d=\"M12 16V4M7 9l5-5 5 5M4 20h16\"/>", "down": "<path d=\"M12 4v12M7 11l5 5 5-5M4 20h16\"/>", "moon": "<path d=\"M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z\"/>", "spark": "<path d=\"M12 3l2 6.500L20.500 12 14 14l-2 7-2-7-6.500-2L10 9.500z\"/>", "cal": "<rect x=\"3.500\" y=\"5\" width=\"17\" height=\"15.500\" rx=\"3\"/><path d=\"M3.500 10h17M8 3v4M16 3v4\"/>", "mic": "<rect x=\"9\" y=\"3\" width=\"6\" height=\"11\" rx=\"3\"/><path d=\"M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3\"/>", "home": "<path d=\"M3 11l9-7 9 7M5.500 9.500V20h13V9.500M10 20v-6h4v6\"/>", "learn": "<path d=\"M12 6.500C10 5 7 4.500 3 5v13c4-.5 7 0 9 1.500 2-1.500 5-2 9-1.500V5c-4-.5-7 0-9 1.500zM12 6.500v13\"/>", "play": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M10 8.500l5.500 3.500-5.500 3.500z\"/>", "bars": "<path d=\"M4 20h16M7 16v-4M12 16V6M17 16V9\"/>", "phone": "<rect x=\"6.500\" y=\"3\" width=\"11\" height=\"18\" rx=\"2.500\"/><path d=\"M11 18h2\"/>", "user": "<circle cx=\"12\" cy=\"8.500\" r=\"4\"/><path d=\"M4.500 20c1-4 4-6 7.500-6s6.500 2 7.500 6\"/>", "trash": "<path d=\"M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5\"/>", "lock": "<rect x=\"5\" y=\"11\" width=\"14\" height=\"9.500\" rx=\"2.500\"/><path d=\"M8 11V8a4 4 0 0 1 8 0v3\"/>"};
 function mi(n,s=20){const v=document.createElementNS('http://www.w3.org/2000/svg','svg');v.setAttribute('viewBox','0 0 24 24');v.setAttribute('width',s);v.setAttribute('height',s);v.setAttribute('class','mi');v.setAttribute('aria-hidden','true');v.innerHTML=MI[n]||'';return v;}
 const put=(n,...k)=>{n.append(...k.flat().filter(x=>x!=null&&x!==false));return n;};
-const mLogo=()=>{const i=el('span',{class:'mlogo','aria-hidden':'true'});i.innerHTML='<svg viewBox="18 18 72 72" width="100%" height="100%"><rect x="18" y="18" width="72" height="72" rx="19" fill="#4353FF"/><path d="M58.37,33.46A21,21 0 1 0 75,54H56" fill="none" stroke="#fff" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="72.77" cy="38.25" r="6.2" fill="#FFC53D"/></svg>';return i;};
+const mLogo=()=>{const i=el('span',{class:'mlogo','aria-hidden':'true'});i.innerHTML='<svg viewBox="0 0 72 72" width="100%" height="100%"><rect width="72" height="72" rx="19" fill="#4353FF"/><path d="M46.500 24.500c-1.700-3.700-5.500-5.700-10.400-5.700-6 0-10.300 3-10.300 7.700 0 10 21.200 4.700 21.200 15.300 0 5-4.500 8.200-10.900 8.200-5.400 0-9.500-2.300-11.200-6.500" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 58.500h32" stroke="#FFC53D" stroke-width="4.500" stroke-linecap="round"/></svg>';return i;};
 const mTile=(ic,c,x)=>el('span',{class:'mtile '+(c||'acc')+(x?' '+x:''),'aria-hidden':'true'},MI[ic]?mi(ic,x?26:20):ic);
 const mPill=(t,c)=>el('span',{class:'mpill '+(c||''),text:t});
 const mProg=(p,lab,c)=>el('div',{class:'mprog '+(c||''),role:'progressbar','aria-label':lab||'Progress','aria-valuenow':Math.round(p)||0,'aria-valuemin':0,'aria-valuemax':100},el('i',{style:`width:${Math.max(0,Math.min(100,p||0))}%`}));
@@ -7447,7 +7460,7 @@ function startNext(){if(typeof PS==='undefined'||!PS.enabled){goPlan();return;}c
 function renderNav(){navWrap.replaceChildren();document.body.classList.add('has-modenav');
   const tb=(ic,l,on,fn,dot,x)=>el('button',{type:'button',class:x||null,'aria-selected':String(on),onclick:()=>fn()},el('i',null,mi(ic,21),dot?el('span',{class:'mdot'}):null),el('span',{text:l}),dot?el('span',{style:'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)',text:'tasks left today'}):null);
   const acc=['account','settings','signin','import','backup','starred'].includes(view);
-  navWrap.append(el('div',{class:'mnav-l'},mLogo(),'GK Hub'),tb('home','Home',view==='home',goHome),tb('learn','Learn',['learn','topic','quiz','setview','interview','revise'].includes(view),goLearn),tb('play','Play',view==='labs',()=>goLabs()),
+  navWrap.append(el('div',{class:'mnav-l'},mLogo(),'Study Hub'),tb('home','Home',view==='home',goHome),tb('learn','Learn',['learn','topic','quiz','setview','interview','revise'].includes(view),goLearn),tb('play','Practise',view==='labs',()=>goLabs()),
     ...(PS.enabled?[tb('cal','Timetable',view==='plan',goPlan,!!pendLabel())]:[]),tb('bars','Progress',view==='progress',goProgress),tb('user','Account',acc,()=>goView('account'),false,'mnav-w'));}
 
 // ---------- Learn: subjects, search and one subject
@@ -7659,20 +7672,16 @@ function renderAccount(){const m=$('#main'),w=el('div',{class:'wrap'}),u=FB.user
   const at=FB.synced?FB.synced.toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}):'';const side=(ic,a,b,c)=>el('div',{style:'display:flex;gap:12px;align-items:center;margin-bottom:14px'},mTile(ic,c,'lg'),el('div',{style:'min-width:0'},el('strong',{style:'font-size:17px;overflow-wrap:anywhere',text:a}),el('div',{class:'mnote',style:'margin:0',text:b})));
   put(w,mBar('Account',goHome),el('section',{class:'mcard'},u?[side('cloud',u.email||u.displayName,FB.syncing?'Syncing…':at?'Last synced '+at:'Not synced yet','good'),el('div',{class:'two',style:'display:grid;grid-template-columns:1fr 1fr;gap:10px'},el('button',{type:'button',class:'btn primary',onclick:()=>ssNow(true).then(()=>view==='account'&&render())},'Sync now'),el('button',{type:'button',class:'btn',onclick:()=>accountMenu(u)},'Manage'))]:
       [side('cloud',FB.error?'Sync is off':'Not signed in','Progress is saved on this device only'),cfg&&!FB.error?el('button',{type:'button',class:'btn primary wide',onclick:()=>goView('signin')},'Sign in to sync'):null]),
-    mRows(mRow({lead:mTile('cal'),t:'Plan and reminders',s:(PS.enabled?`${PS.len==='3'?'3':'6'} months`:'Timetable is off')+(REM.on?` · reminder at ${timeLabel(REM.time)}`:' · no reminder'),on:()=>goView('settings')}),
-      mRow({lead:mTile('moon'),t:'Dark mode',tag:'label',r:mSwitch(dark,'Dark mode',()=>{toggleTheme();})}),mRow({lead:mTile('star'),t:'Starred',s:`${Object.keys(STARS.topics).length} chapters, ${Object.keys(STARS.questions).length} questions`,on:goStarred}),mRow({lead:mTile('mic'),t:'Explain it',s:'Practise speaking',on:()=>goInterview()}),
-      mRow({lead:mTile('spark'),t:'AI tutor',s:aiReady()?'Ready':'Optional, needs internet and your own free key',on:()=>{openAI('',current);if(!aiReady())renderAI('settings');}})),
-    mRows(mRow({lead:mTile('up','mute'),t:'Import a Word file',s:'Add your own chapters',on:goImport}),mRow({lead:mTile('down','mute'),t:'Download notes',s:'Word, PDF or Excel',on:dlMenu}),mRow({lead:mTile('cloud','mute'),t:'Backup and restore',s:'Last backup: '+(BK.last?new Date(BK.last).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'never'),on:goBackup}),
-      isNative()||STANDALONE?null:mRow({lead:mTile('phone','mute'),t:'Install as an app',s:IOS?'In Safari: Share, then “Add to Home Screen”':'Its own icon and full screen',on:installApp})));m.replaceChildren(w);}
+    mHead('Whole app'),mRows(mRow({lead:mTile('bell'),t:'Daily reminder',s:REM.on?`Every day at ${timeLabel(REM.time)}, for both tracks`:'Off',on:()=>goView('settings')}),mRow({lead:mTile('moon'),t:'Dark mode',tag:'label',r:mSwitch(dark,'Dark mode',()=>{toggleTheme();})}),mRow({lead:mTile('spark'),t:'AI tutor',s:aiReady()?'Ready':'Optional, needs your own free Gemini or Groq key',on:()=>{openAI('',current);if(!aiReady())renderAI('settings');}}),mRow({lead:mTile('cloud'),t:'Backup and restore',s:HUB.backupNote(),on:goBackup}),isNative()||STANDALONE?null:mRow({lead:mTile('phone','mute'),t:'Install as an app',s:IOS?'In Safari: Share, then “Add to Home Screen”':'Its own icon and full screen',on:installApp})),mHead('This track: GK'),mRows(mRow({lead:mTile('cal'),t:'Timetable',s:PS.enabled?`${PS.len==='3'?'3':'6'}-month plan is on`:'Timetable is off',on:()=>goView('settings')}),mRow({lead:mTile('star'),t:'Starred',s:`${Object.keys(STARS.topics).length} chapters, ${Object.keys(STARS.questions).length} questions`,on:goStarred}),mRow({lead:mTile('mic'),t:'Explain it',s:'Practise speaking',on:()=>goInterview()}),mRow({lead:mTile('up','mute'),t:'Import a Word file',s:'Add your own chapters',on:goImport}),mRow({lead:mTile('down','mute'),t:'Download notes',s:'Word, PDF or Excel',on:dlMenu})));m.replaceChildren(w);}
 function renderSettings(){const m=$('#main'),w=el('div',{class:'wrap'}),can=CAN_SW||isNative();const tm=el('input',{type:'time',class:'field',style:'width:auto','aria-label':'Reminder time'});tm.value=REM.time;tm.disabled=!can;
   const rem=async(on,sw)=>{const ok=await setReminder(on,tm.value);if(ok)toast(on?`Daily reminder set for ${timeLabel(tm.value)}`:'Daily reminder off');render();};tm.onchange=()=>{if(REM.on)rem(true);};
   const rs=mSwitch(REM.on,'Daily reminder',rem);rs.disabled=!can;
   put(w,mBar('Plan and reminders',()=>goView('account')),mRows(mRow({lead:mTile('cal'),t:'Study plan',s:'Chapters, revisions and tests day by day',tag:'label',r:mSwitch(PS.enabled,'Study plan',v=>{PS.enabled=v;savePlan();toast(v?'Study plan is on':'Study plan is off');refreshPlanUI();})}),
-    mRow({lead:mTile('bell'),t:'Daily reminder',s:can?'One message a day with what is left to do':'Works on your GK Hub website and in the Android app',tag:'label',r:rs})));
+    mRow({lead:mTile('bell'),t:'Daily reminder',s:can?'One message a day with what is left to do':'Works on your Study Hub website and in the Android app',tag:'label',r:rs})));
   if(can)put(w,el('section',{class:'mcard'},el('div',{style:'display:flex;align-items:center;justify-content:space-between;gap:12px'},el('strong',{text:'Remind me at'}),tm),el('button',{type:'button',class:'btn sm ghost',style:'margin:8px 0 0 -14px',onclick:async()=>{const ok=await setReminder(true,tm.value);if(ok){const x=reminderText();try{if(isNative())nativeTestNotif(x);else if(SWREG)SWREG.showNotification(x.title,{body:x.body,icon:'icons/icon-192.png',tag:'gk-test'});}catch(e){}toast('Test notification sent');}render();}},'Send a test')));
   if(PS.enabled)put(w,mHead('Length of the plan'),el('div',{class:'gk-plans',role:'radiogroup','aria-label':'Length of the plan',style:'margin:0 0 12px'},...['6','3'].map(n=>{const on=(PS.len==='3'?'3':'6')===n;return el('button',{type:'button',role:'radio','aria-checked':String(on),class:'lb-opt'+(on?' sel':''),onclick:async()=>{if(on)return;if(await ask(`Change to ${n} months?`,'Everything you ticked stays ticked. The plan continues with your next new chapter today.','Change')){setPlanLen(n);toast(n+'-month plan is on');refreshPlanUI();}}},el('strong',null,PLINFO[n][0],on?mi('check',20):null),el('span',{class:'mnote',style:'margin:0',text:PLINFO[n][1]}));})),
     el('button',{type:'button',class:'btn wide',style:'margin-bottom:14px',onclick:changeStart},`Change start date (${fmtD(PS.start,{day:'numeric',month:'short',year:'numeric'})})`));
-  if(isNative())put(w,mHead('This phone'),mRows(mRow({lead:mTile('lock'),t:'Fingerprint lock',s:'Ask for your fingerprint, face or PIN when opening GK Hub',tag:'label',r:mSwitch(LOCK.on,'Fingerprint lock',(v,s)=>setLock(v,s))}),mRow({lead:mTile('phone','mute'),t:'Home-screen widget',s:'Long-press your home screen, then Widgets, then GK Hub'})));
+  if(isNative())put(w,mHead('This phone'),mRows(mRow({lead:mTile('lock'),t:'Fingerprint lock',s:'Ask for your fingerprint, face or PIN when opening Study Hub',tag:'label',r:mSwitch(LOCK.on,'Fingerprint lock',(v,s)=>setLock(v,s))}),mRow({lead:mTile('phone','mute'),t:'Home-screen widget',s:'Long-press your home screen, then Widgets, then Study Hub'})));
   m.replaceChildren(w);}
 async function googleSignIn(){const p=new FB.A.GoogleAuthProvider();try{await FB.A.signInWithPopup(FB.auth,p);}catch(e){const c=(e&&e.code)||'';if(/popup-blocked|operation-not-supported/.test(c))await FB.A.signInWithRedirect(FB.auth,p);else if(/unauthorized-domain/.test(c))tell('One more setting needed',`In Firebase: Authentication → Settings → Authorized domains → Add domain → ${location.hostname}`);else if(/popup-closed|cancelled-popup/.test(c))return;else tell('Sign-in failed',(e&&e.message)||'Please try again.');}}
 async function emailAuth(v,email,pass){const A=FB.A;if(!email)return tell('Enter your email','Type your email address first.');
@@ -7700,7 +7709,7 @@ function renderHome(){const m=$('#main'),w=el('div',{class:'wrap wide home3'}),o
   const nw=on?PITEMS.filter(i=>i.type==='new').sort((a,b)=>effOff(a)-effOff(b)):[],learned=nw.filter(isDone).length,today=left.find(i=>i.type==='new'),over=nw.find(i=>!isDone(i)&&effOff(i)<t0),last=TOPICS.find(t=>t.id===lsGet('gk-last',''));
   let tp,lab;const pick1=(i,l)=>{tp=TOPICS.find(t=>t.id===i.topic);lab=l;};if(over)pick1(over,'Next chapter');else if(today)pick1(today,'Today’s chapter');else if(last&&(READPOS[last.id]||{}).p<0.9&&!chDone(last)){tp=last;lab='Continue reading';}else{const n=nw.find(i=>!isDone(i));if(n)pick1(n,'Read ahead');else{tp=last||TOPICS[0];lab='Read again';}}
   const st=streakDays(),fresh=!store.attempts.length&&!Object.keys(PS.done||{}).length,li=learnItem(tp.id),started=(READPOS[tp.id]||{}).p>.04;
-  put(w,fresh&&raw>=0?mTop('Welcome to GK Hub',on?`Day ${t0+1}`:greet()):mTop(on?(raw<0?'Starts '+fmtD(PS.start,{day:'numeric',month:'short'}):`Day ${t0+1} of ${Math.max(planEnd()+1,t0+1)}`):'GK Hub',greet()+(st>1?` · ${st}-day streak`:'')));{const sn=on?shiftNote():null;if(sn)put(w,sn);}
+  put(w,fresh&&raw>=0?mTop('Welcome to Study Hub',on?`Day ${t0+1}`:greet()):mTop(on?(raw<0?'Starts '+fmtD(PS.start,{day:'numeric',month:'short'}):`Day ${t0+1} of ${Math.max(planEnd()+1,t0+1)}`):'Study Hub',greet()+(st>1?` · ${st}-day streak`:'')));{const sn=on?shiftNote():null;if(sn)put(w,sn);}
   const hero=el('section',{class:'mhero o2'},el('div',{class:'mhero-t'},el('span',{text:fresh?'Start here':lab}),el('span',{text:`${readMins(tp)} min`})),el('div',null,el('h2',{text:ttl(tp)}),el('p',{class:'d',text:fresh?'Finish this chapter and your scores, streak and revisions will start to appear.':tp.doc})),
     el('div',{class:'mhero-a'},el('button',{type:'button',onclick:()=>go(tp.id,'notes')},started?'Continue reading':fresh?'Read my first chapter':'Start reading'),li&&!isDone(li)&&!fresh?el('button',{type:'button',class:'ck',title:'Mark as done','aria-label':'Mark this chapter as done',onclick:()=>{toggleDone(li,true);toast('Chapter done ✓');}},mi('check',22)):null));
   const rest=its.filter(i=>!(i.type==='new'&&i.topic===tp.id)).sort((a,b)=>isDone(a)-isDone(b)),game=mRow({lead:mTile('map','warn'),t:'Map quiz',s:fresh?'A quick game to warm up':'A quick round, about 3 minutes',r:mGo('Play'),on:()=>goLabs('map')});
@@ -7737,37 +7746,98 @@ renderList();render();renderNav();initRuntime();
 })();
 </script>
 <script>
-/* Tech | GK switch. Works with whichever app is running; the apps themselves are not changed by it. */
+/* Tech | GK switch, and the parts that reach across both tracks: the Home card for the other track,
+   search results from the other track, and coming back after Backup. Works with whichever app is running. */
 (function(){
   var H=window.HUB;if(!H)return;
+  var OTHER=H.label[H.other];
   function ymd(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+  function mk(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
   /* The running app notes what its timetable holds for the coming days. The other side reads this for the dot
-     on the switch, and for reminders and the home-screen widget, which mention both sides. */
+     on the switch, the Home card, and for reminders and the home-screen widget, which mention both sides. */
   function saveDays(){try{var a=window.HUB_API;if(!a)return;var p=a.payload();
     localStorage.setItem('hub-days-'+H.space,JSON.stringify({at:ymd(),plan:!!p.plan,days:p.days,w:a.wdays()}));}catch(e){}}
   function otherPending(){try{var o=H.otherInfo(),d=o.plan&&o.days[ymd()];return !!(d&&((d.n||0)+(d.r||0)>0||d.t));}catch(e){return false;}}
+
+  // ---------- the switch
   function build(){
-    var w=document.createElement('div');w.className='hub-sw';w.setAttribute('role','group');w.setAttribute('aria-label','Switch between Tech and GK');
+    var w=mk('div','hub-sw');w.setAttribute('role','group');w.setAttribute('aria-label','Switch between Tech and GK');
     ['tech','gk'].forEach(function(s){
-      var b=document.createElement('button');b.type='button';b.textContent=H.label[s];b.setAttribute('aria-pressed',String(s===H.space));
+      var b=mk('button',null,H.label[s]);b.type='button';b.setAttribute('aria-pressed',String(s===H.space));
       if(s!==H.space){
-        if(otherPending()){var d=document.createElement('span');d.className='hub-dot';d.setAttribute('role','img');d.setAttribute('aria-label','tasks left today');b.append(d);}
+        if(otherPending()){var d=mk('span','hub-dot');d.setAttribute('role','img');d.setAttribute('aria-label','tasks left today');b.append(d);}
         b.addEventListener('click',function(){saveDays();H.go(s);});
       }
       w.append(b);});
     return w;}
+
+  // ---------- Home: what the other track has today
+  var CAL='<svg class="mi" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>';
+  function fmtMins(m){if(m<60)return m+' min';var h=Math.floor(m/60),r=m%60;return h+'h'+(r?' '+r+'m':'');}
+  function todayCard(){
+    var o=H.otherSeen();if(!o||!o.plan||!Array.isArray(o.w))return null;
+    var t=ymd(),x=o.w.filter(function(d){return d.date===t;})[0];if(!x||x.free)return null;
+    var sub=x.done?'All done for today ✓':(x.line||'Work left')+(x.mins?' · about '+fmtMins(x.mins):'')+(x.over?' · '+x.over+' overdue':'');
+    var box=mk('div','hub-today'),rows=mk('div','mrows'),b=mk('button','mrow'),lead=mk('span','mtile '+(x.done?'good':'acc')),body=mk('span','mrow-b');
+    b.type='button';lead.setAttribute('aria-hidden','true');lead.innerHTML=CAL;
+    body.append(mk('strong',null,OTHER+' today'),mk('span',null,sub));
+    b.append(lead,body,mk('span','mgo','Switch'));b.addEventListener('click',function(){saveDays();H.go(H.other,'timetable');});
+    rows.append(b);box.append(rows);return box;}
+
+  // ---------- Learn: matching chapters from the other track
+  var notesAsked=false;
+  function text(t){if(t.low!=null)return t.low;
+    var s=t.html!=null?t.html.replace(/<[^>]+>/g,' '):String(t.raw||'').replace(/@@[A-Z0-9]+\|/g,' ').replace(/\[\[\/?b\]\]/g,'').replace(/^## (?:STEP \d+ )?/gm,'').replace(/[`¦]/g,' ');
+    t.plain=s.replace(/\s+/g,' ').trim();return t.low=t.plain.toLowerCase();}
+  function loadNotes(done){ /* Tech chapter notes are kept beside the page and read once, when a search first needs them */
+    if(notesAsked||H.other!=='tech'||!H.chUrl)return;notesAsked=true;
+    fetch(H.chUrl).then(function(r){return r.ok?r.json():null;}).then(function(o){if(!o)return;
+      H.otherTopics().forEach(function(t){if(o[t.id]&&!t.raw&&t.html==null){t.raw=o[t.id].notes||'';t.low=null;}});done();}).catch(function(){notesAsked=false;});}
+  function find(q){var out=[];H.otherTopics().some(function(t){
+      if((t.title+' '+t.id).toLowerCase().indexOf(q)>=0)out.push({t:t});
+      else if(q.length>=2){var i=text(t).indexOf(q);if(i>=0)out.push({t:t,pre:(i>40?'…':'')+t.plain.slice(Math.max(0,i-40),i),hit:t.plain.slice(i,i+q.length),post:t.plain.slice(i+q.length,i+q.length+60)+'…'});}
+      return out.length>=20;});return out;}
+  function searchSection(){
+    var main=document.getElementById('main'),inp=document.getElementById('mFind'),old=main&&main.querySelector('.hub-also');
+    var chips=main&&main.querySelector('.mchips'),box=chips&&chips.nextElementSibling,q=inp?inp.value.trim().toLowerCase():'';
+    var on=chips&&chips.querySelector('.chip.on'),all=!on||on===chips.querySelector('.chip');
+    if(!inp||!box||!q||!all){if(old)old.remove();return;}
+    var key=q+'|'+(notesAsked?1:0)+'|'+H.otherTopics().filter(function(t){return t.raw||t.html!=null;}).length;
+    if(old&&old.getAttribute('data-q')===key)return;
+    loadNotes(searchSection);
+    var hits=find(q);if(old)old.remove();if(!hits.length)return;
+    var sec=mk('div','hub-also'),head=mk('div','mhead2'),rows=mk('div','mrows mres');sec.setAttribute('data-q',key);
+    head.append(mk('h2',null,'In '+OTHER),mk('span',null,hits.length+(hits.length===20?'+':'')+' chapter'+(hits.length===1?'':'s')));
+    hits.forEach(function(h){var b=mk('button','item'),tw=mk('span','tw');b.type='button';tw.append(mk('span','t',h.t.title));
+      if(h.hit){var sn=mk('span','snip');sn.append(h.pre,mk('b',null,h.hit),h.post);tw.append(sn);}
+      tw.append(mk('span','hub-doc',h.t.doc||''));b.append(tw);b.addEventListener('click',function(){saveDays();H.go(H.other,h.t.id);});rows.append(b);});
+    sec.append(head,rows);box.after(sec);}
+
+  // ---------- keep the pieces in place as the app redraws its screens
   function place(){
     var main=document.getElementById('main'),top=main&&main.querySelector('.mtop');
     if(top){var p=top.previousElementSibling;if(!(p&&p.classList.contains('hub-sw')))top.before(build());}
     var nav=document.getElementById('modeNav'),logo=nav&&nav.querySelector('.mnav-l');
-    if(logo&&!nav.querySelector('.hub-sw'))logo.after(build());}
+    if(logo&&!nav.querySelector('.hub-sw'))logo.after(build());
+    var left=main&&main.querySelector('.home3 .h3-l');
+    if(left&&!left.querySelector('.hub-today')){var c=todayCard();if(c){ /* right under this track's own tasks for today */
+      var after=left.querySelector(':scope > .o3')||left.firstElementChild;c.style.order='3';if(after)after.after(c);else left.append(c);}}
+    searchSection();}
   var queued=false,saveT=0;
   function soon(){if(queued)return;queued=true;requestAnimationFrame(function(){queued=false;place();});clearTimeout(saveT);saveT=setTimeout(saveDays,1500);}
   place();saveDays();
   var mo=new MutationObserver(soon),main=document.getElementById('main'),nav=document.getElementById('modeNav');
   if(main)mo.observe(main,{childList:true,subtree:true});
   if(nav)mo.observe(nav,{childList:true});
+  document.addEventListener('input',function(e){if(e.target&&e.target.id==='mFind')searchSection();});
   document.addEventListener('visibilitychange',function(){if(document.hidden)saveDays();});
+
+  // ---------- Backup lives on the GK side. When it was opened from Tech, go back to Tech once it is left.
+  var ret=null;try{ret=localStorage.getItem('hub-return');}catch(e){}
+  if(ret&&ret!==H.space){
+    var leave=function(){if(document.body.dataset.v==='backup')return;try{localStorage.removeItem('hub-return');}catch(e){}H.go(ret,'account');};
+    new MutationObserver(leave).observe(document.body,{attributes:true,attributeFilter:['data-v']});leave();
+  }else if(ret){try{localStorage.removeItem('hub-return');}catch(e){}}
 })();
 </script>
 </body>
