@@ -3,9 +3,18 @@
 One web app (`www/`) that runs as a website on GitHub Pages and as an Android app.
 Pushing to `main` updates both.
 
+It has two sides, chosen with the **Tech | GK** switch at the top of the main screens (in the side menu on
+wide screens):
+
+- **GK**: general knowledge, 10 subjects, games, map quiz, news diary. This is GK Hub as before.
+- **Tech**: the Tech Project Manager course (Study Hub), 6 subjects, 48 chapters, 960 questions.
+
+Each side has its own subjects, timetable, scores and stars. See *The two sides* below.
+
 | Folder or file | What it is |
 |---|---|
-| `www/` | The app. `index.html` holds everything, `config.js` holds the Firebase settings |
+| `www/` | The app. `index.html` holds both sides, `config.js` holds the Firebase settings |
+| `www/data/ch/` | The Tech chapters, one file each, loaded when a chapter is opened (`all.json` holds them all) |
 | `android/` | The Android project: widget, read-aloud service, share target, shortcuts |
 | `firestore.rules` | Lets each person reach only their own data |
 | `.github/workflows/` | Website deploy, APK build, one-time signing key |
@@ -73,8 +82,57 @@ Actions > **Build Android APK** > Run workflow. The APK is on the repository's *
 
 Progress is saved on the device first and synced when online. Without sign-in, nothing leaves the device.
 
+One sign-in covers both sides.
+
+## The two sides
+
+Both apps are inside `www/index.html`, each one whole. Only the side you choose runs; tapping the switch
+saves the choice and reloads the page into the other side. Neither app's study logic was rewritten.
+
+| | Tech | GK |
+|---|---|---|
+| Saved on the device under | `sh-…` and `mcq-…` | `gk-…` and `gq-…` |
+| Saved in the cloud under | `gkhub/{you}/tech-…` | `gkhub/{you}/…` (unchanged) |
+| Timetable | 90 days | 3 or 6 months |
+| Middle tab | Interview | Play |
+
+Shared by both sides: sign-in, dark mode, the AI tutor key and model, voice and text-size settings, the
+fingerprint lock, the daily reminder time.
+
+- **Backup** (Account > Backup and restore) makes one file with both sides. A backup made before the two
+  apps were joined holds GK only; restoring it leaves Tech progress alone.
+- **Daily reminder and home-screen widget** name both sides when both have a timetable, for example
+  *Tech: 1 new chapter + 1 revision · GK: 1 revision*. Each side notes its coming days when it is open, so
+  a side that has not been opened for two weeks drops out until it is opened again.
+- **The dot on the switch** means the other side has timetable work left today.
+
+### Bringing in progress from the old Tech Project Manager app
+
+The old app keeps its progress in its own Firebase project, so it has to be copied once:
+
+1. In the old app (website or Android), sign in and tap **Sync now**.
+2. In this app, switch to **Tech** > **Account** > **Bring in old progress**.
+3. Sign in with the account of the old app. In the Android app use the email and its app password.
+
+Scores, question sets, notes, stars, missed questions and timetable ticks are added to what is on the
+device, then saved in this app's account. The old app and its cloud data are only read, never changed.
+
+If you used the old *website* in the same browser, its progress is already there: the Tech side reads the
+same saved data.
+
 ## Changing things
 
 - **The app:** edit `www/index.html` and push. Version numbers go up by themselves.
-- **Colours and look:** in `www/index.html`, search for `modern-ui`. The first lines hold every colour, for light and dark mode.
+- **Which part is which** in `www/index.html`:
+  - the first `<script>` is the loader that picks the side, with the wording of the reminders;
+  - `<style data-space="tech">` and `<style data-space="gk">` are each side's own styles, the styles without
+    `data-space` are shared, and `hub-switch` styles the switch;
+  - `hub-shell-tech` and `hub-shell-gk` are each side's page frame;
+  - data blocks named `tech-…` belong to Tech (`tech-topics`, `tech-plandata`, `tech-builtin`), the others to GK;
+  - the script that starts `if(window.HUB&&HUB.space==='tech')` is the Tech app, the one with `'gk'` is GK Hub;
+  - the last script draws the switch.
+- **Tech chapter notes:** edit the chapter's file in `www/data/ch/` and the same chapter inside `all.json`,
+  then change `CH_VER` in `www/index.html` to any new value so that browsers fetch the new copy.
+- **Colours and look:** in `www/index.html`, search for `modern-ui`. Each side has its own; the first lines hold every colour, for light and dark mode.
+- **Reminder wording:** `remindText` is in the loader and, as a copy, in `www/sw.js`. Change both.
 - **Building on your computer:** `npm ci`, `npx cap sync android`, then open `android/` in Android Studio.
