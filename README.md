@@ -88,6 +88,9 @@ Progress is saved on the device first and synced when online. Without sign-in, n
 
 One sign-in covers both sides.
 
+If the first sync after sign-in fails, the app says why. *Blocked by the Firebase rules* means the rules in
+step 2 were not published for this project. Progress stays on the device either way and syncs once it works.
+
 ## The two sides
 
 Both apps are inside `www/index.html`, each one whole. Only the side you choose runs; tapping the switch
