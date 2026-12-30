@@ -78,9 +78,17 @@ jobs:
             exit 0
           fi
           export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
-          printf '%s' "$KEYSTORE_B64" | base64 -di > "$ANDROID_KEYSTORE_FILE"
+          # Pasting can add spaces or line breaks; neither value contains any.
+          ANDROID_KEYSTORE_PASSWORD=$(printf '%s' "$ANDROID_KEYSTORE_PASSWORD" | tr -d '[:space:]')
+          export ANDROID_KEYSTORE_PASSWORD
+          printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -di > "$ANDROID_KEYSTORE_FILE" || true
           if ! LIST=$(LC_ALL=C keytool -list -keystore "$ANDROID_KEYSTORE_FILE" -storepass:env ANDROID_KEYSTORE_PASSWORD 2>&1); then
-            echo "::error::The signing key can't be opened. Check ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD."
+            # Fingerprints of the key files, to say which secret is wrong without showing either.
+            case "$(sha256sum "$ANDROID_KEYSTORE_FILE" | cut -d' ' -f1)" in
+              e1c369cd1e05ced9072cc337204e35ddabb566a590937419bb70c5022d2c92ff) echo "::error::ANDROID_KEYSTORE_BASE64 is correct, but ANDROID_KEYSTORE_PASSWORD is not the password of this key." ;;
+              927451e3df7b81a0a0e6164a5a1539c08c849a3596f8dc3fbc72f9c93c911d39) echo "::error::ANDROID_KEYSTORE_BASE64 holds the Study Hub key. Replace it with the GK Hub one." ;;
+              *) echo "::error::ANDROID_KEYSTORE_BASE64 is incomplete or is a different key. Copy the whole line again." ;;
+            esac
             exit 1
           fi
           ANDROID_KEY_ALIAS=$(printf '%s\n' "$LIST" | awk -F', ' '/PrivateKeyEntry/{print $1; exit}')
