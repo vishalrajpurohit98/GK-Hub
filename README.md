@@ -115,9 +115,14 @@ fingerprint lock, the daily reminder time.
   for example *Tech today: a test · about 15 min*, that switches to it.
 - **Search** on the Learn tab also lists matching chapters of the other side, under *In Tech* or *In GK*.
   Tapping one switches side and opens the chapter.
-- **Account** has the same layout on both sides: sign-in, then *Whole app* (daily reminder, dark mode, AI
-  tutor, backup, install), then *This track*. Backup itself lives on the GK side; opened from Tech it
-  comes back to Tech when you leave it.
+- **Account** has the same layout on both sides: sign-in, then *Whole app* (dark mode, AI tutor, backup,
+  install), then *This track* (plan and reminders, download notes). Backup itself lives on the GK side;
+  opened from Tech it comes back to Tech when you leave it.
+- **Each thing is shown in one place.** The Timetable is one screen: the calendar, the tasks of the day
+  you tap (today when it opens), then anything not finished. Weak chapters are listed on Progress and as
+  the *Needs review* filter on Learn, by the same rule (latest score below 70%). Import a Word file and
+  Explain it are on Learn; Quick cards is on Practise (GK) or Home (Tech); Interview prep is the Practise
+  tab on Tech.
 - **Links from the Android widget, shortcuts and the read-aloud notice** use `gkhub://`. Both sides follow
   them, and a link to a chapter of the other side switches side.
 
