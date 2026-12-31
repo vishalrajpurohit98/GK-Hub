@@ -6,7 +6,7 @@ Pushing to `main` updates both.
 It has two sides, chosen with the **Tech | GK** switch at the top of the main screens (in the side menu on
 wide screens):
 
-- **GK**: general knowledge, 10 subjects, games, map quiz, news diary. This was the GK Hub app.
+- **GK**: general knowledge, 10 subjects, games, map quiz. This was the GK Hub app.
 - **Tech**: the Tech Project Manager course, 6 subjects, 48 chapters, 960 questions.
 
 Each side (track) has its own subjects, timetable, scores and stars. The app has one name, one sign-in and
@@ -101,10 +101,10 @@ saves the choice and reloads the page into the other side. Neither app's study l
 | Saved on the device under | `sh-…` and `mcq-…` | `gk-…` and `gq-…` |
 | Saved in the cloud under | `gkhub/{you}/tech-…` | `gkhub/{you}/…` (unchanged) |
 | Timetable | 90 days | 3 or 6 months |
-| Practise tab opens | Interview prep | Games, news diary, quick reference |
+| Practise tab holds | Quick cards, Mixed test, Missed questions, Interview prep | Quick cards, Mixed test, Missed questions, games, quick reference |
 
-Shared by both sides: sign-in, dark mode, the AI tutor key and model, voice and text-size settings, the
-fingerprint lock, the daily reminder time.
+Shared by both sides: sign-in, dark mode, the font, text size and contrast, the AI tutor key and model,
+voice settings, the fingerprint lock, the daily reminder time.
 
 - **Backup** (Account > Backup and restore) makes one file with both sides. A backup made before the two
   apps were joined holds GK only; restoring it leaves Tech progress alone.
@@ -115,14 +115,21 @@ fingerprint lock, the daily reminder time.
   for example *Tech today: a test · about 15 min*, that switches to it.
 - **Search** on the Learn tab also lists matching chapters of the other side, under *In Tech* or *In GK*.
   Tapping one switches side and opens the chapter.
-- **Account** has the same layout on both sides: sign-in, then *Whole app* (dark mode, AI tutor, backup,
-  install), then *This track* (plan and reminders, download notes). Backup itself lives on the GK side;
-  opened from Tech it comes back to Tech when you leave it.
-- **Each thing is shown in one place.** The Timetable is one screen: the calendar, the tasks of the day
-  you tap (today when it opens), then anything not finished. Weak chapters are listed on Progress and as
-  the *Needs review* filter on Learn, by the same rule (latest score below 70%). Import a Word file and
-  Explain it are on Learn; Quick cards is on Practise (GK) or Home (Tech); Interview prep is the Practise
-  tab on Tech.
+- **Account** has the same layout on both sides: sign-in, then *Whole app* (dark mode, font and text, AI
+  tutor, backup, install), then *This track* (plan and reminders, download notes). Backup itself lives on
+  the GK side; opened from Tech it comes back to Tech when you leave it.
+- **Four tabs, each for one question.** *Home*: what do I do now (the next chapter, today's tasks with
+  their tick boxes, anything not finished, the other track's card, then the calendar and the plan bar;
+  the timetable has no tab of its own). *Learn*: where are the notes (subjects, search, Starred, Import a
+  Word file). *Practise*: how do I test myself (every exercise). *Progress*: how am I doing (figures only).
+  Weak chapters are listed on Progress and as the *Needs review* filter on Learn, by the same rule (latest
+  score below 70%).
+- **Font and text** (Account) sets the font, the text size (90% to 135%) and the contrast (Soft, Standard,
+  High) for the whole app on this device. The eight fonts are in `www/fonts`; each file is fetched only
+  when its font is used. All are under the SIL Open Font License 1.1, and the licence texts are in
+  `www/fonts/licenses`.
+- **GK no longer has Explain it or the News diary.** Their timetable tasks are gone too. Questions and
+  diary entries written earlier stay in storage, in the cloud and in backups; they are just not shown.
 - **Links from the Android widget, shortcuts and the read-aloud notice** use `gkhub://`. Both sides follow
   them, and a link to a chapter of the other side switches side.
 
