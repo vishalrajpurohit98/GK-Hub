@@ -17,7 +17,8 @@ app updates keep working.
 
 | Folder or file | What it is |
 |---|---|
-| `www/` | The app. `index.html` holds both sides, `config.js` holds the Firebase settings |
+| `www/` | The app. `index.html` holds the page frame, the shared styles and the loader; `config.js` holds the Firebase settings |
+| `www/app/` | Each side's own files: `gk.js` and `tech.js` (the app), `gk.json` and `tech.json` (chapters, questions, timetable), and two style sheets per side |
 | `www/data/ch/` | The Tech chapters, one file each, loaded when a chapter is opened (`all.json` holds them all) |
 | `android/` | The Android project: widget, read-aloud service, share target, shortcuts |
 | `firestore.rules` | Lets each person reach only their own data |
@@ -93,8 +94,14 @@ step 2 were not published for this project. Progress stays on the device either 
 
 ## The two sides
 
-Both apps are inside `www/index.html`, each one whole. Only the side you choose runs; tapping the switch
-saves the choice and reloads the page into the other side. Neither app's study logic was rewritten.
+Each app is whole and keeps its own files in `www/app/`. Only the side you choose runs, and only its files are
+loaded when the app opens; the other side's files are fetched in the background a moment later. Tapping the
+switch saves the choice, closes the running side and starts the other one in the same page, without a reload.
+Neither app's study logic was rewritten.
+
+To the app a switch is the same as a fresh start. The loader in `index.html` gives each run a `REALM`, which
+remembers every timer and listener that run sets up and takes them down when the side is closed. If anything
+unexpected happens while a side starts, the loader falls back to a plain reload.
 
 | | Tech | GK |
 |---|---|---|
@@ -150,8 +157,7 @@ searches, the AI tutor key and model, voice settings, the fingerprint lock, the 
   inside and return it when closed, short messages are announced to screen readers, and tests written
   by AI say that AI can get a question wrong.
 - **Appearance** (Account) sets the theme (Auto, which follows the phone, Light, Sepia, Black & white,
-  Dark), the style (Clay: soft raised shapes, the default; or Flat: the plainer earlier look; Black &
-  white is always flat), the font, the text size (90% to 135%), the line spacing and line width of the notes, and the
+  Dark), the font, the text size (90% to 135%), the line spacing and line width of the notes, and the
   contrast (Soft, Standard, High), for the whole app on this device. The eight fonts are in `www/fonts`;
   each file is fetched only when its font is used. All are under the SIL Open Font License 1.1, and the
   licence texts are in `www/fonts/licenses`.
@@ -176,18 +182,22 @@ same saved data.
 
 ## Changing things
 
-- **The app:** edit `www/index.html` and push. Version numbers go up by themselves.
-- **Which part is which** in `www/index.html`:
-  - the first `<script>` is the loader that picks the side, with the wording of the reminders;
-  - `<style data-space="tech">` and `<style data-space="gk">` are each side's own styles, the styles without
-    `data-space` are shared, and `hub-switch` styles the switch;
-  - `hub-shell-tech` and `hub-shell-gk` are each side's page frame;
-  - data blocks named `tech-…` belong to Tech (`tech-topics`, `tech-plandata`, `tech-builtin`), the others to GK;
-  - the script that starts `if(window.HUB&&HUB.space==='tech')` is the Tech app, the one with `'gk'` is GK Hub;
-  - the last script draws the switch.
+- **The app:** edit the files in `www/` and push. Version numbers go up by themselves.
+- **Which part is which:**
+  - `www/index.html`: the first `<script>` is the loader that picks the side, loads its files, starts it and
+    switches sides, with the wording of the reminders; the styles are the shared ones, and `hub-switch` styles
+    the switch; `hub-shell-tech` and `hub-shell-gk` are each side's page frame; the last script draws the switch;
+  - `www/app/tech.js` is the Tech app and `www/app/gk.js` is GK Hub;
+  - `www/app/tech.json` and `www/app/gk.json` hold each side's data. Every entry is one block, on a line of its own:
+    those named `tech-…` belong to Tech (`tech-topics`, `tech-plandata`, `tech-builtin`), the others to GK;
+  - `www/app/<side>-base.css` and `www/app/<side>-plus.css` are each side's own styles. The first is applied
+    before the shared styles in `index.html`, the second after them.
+- **After adding or renaming a file in `www/app/`:** list it in `APP` at the top of `www/sw.js`, so the website
+  keeps a copy for offline use.
 - **Tech chapter notes:** edit the chapter's file in `www/data/ch/` and the same chapter inside `all.json`,
-  then change `CH_VER` in `www/index.html` to any new value so that browsers fetch the new copy.
-- **Colours and look:** in `www/index.html`, search for `modern-ui`. Each side has its own; the first lines hold every colour, for light and dark mode.
+  then change `CH_VER` in `www/app/tech.js`, and the same value after `all.json?v=` in `www/index.html`, to any
+  new value so that browsers fetch the new copy.
+- **Colours and look:** in `www/app/gk-plus.css` and `www/app/tech-plus.css`, search for `modern-ui`. Each side has its own; the first lines hold every colour, for light and dark mode.
 - **Reminder wording:** `remindText` is in the loader and, as a copy, in `www/sw.js`. Change both.
 - **Icon:** `design/icon.svg` is the drawing. The PNG sizes in `www/icons/` and in
   `android/app/src/main/res/` (launcher icons, splash screens, `ic_launcher_foreground.xml`) were made from it.
