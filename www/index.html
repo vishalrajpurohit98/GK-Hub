@@ -2951,6 +2951,106 @@ html#mbs#mbs#mbs .mcal button.done::before{content:"";position:absolute;right:5p
 html#mbs#mbs#mbs .mcal button.overdue::before{content:"";position:absolute;right:5px;top:8px;width:7px;height:1.6px;background:currentColor;opacity:.9}
 html#mbs#mbs#mbs .mcal button.partial::before{content:"";position:absolute;right:5px;top:5px;width:6px;height:6px;border-radius:50%;border:1.6px solid currentColor;border-right-color:transparent;border-bottom-color:transparent;opacity:.9}
 @media(prefers-reduced-motion:reduce){html#mbs#mbs#mbs *,html#mbs#mbs#mbs *::before,html#mbs#mbs#mbs *::after{transition-duration:.01ms!important;animation-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* ================= Clay: soft, raised shapes =================
+   Every surface is a piece of soft clay: large corners, a soft drop shadow, a light edge on top and a shaded
+   edge underneath. No hard outlines. Wells (search, switches, progress tracks) are pressed in instead.
+   html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) stands for the page selector with the Clay style on; Flat style and the Black & white theme never match it. */
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]){--bg:#E7E8F8;--surface:#FFFFFF;--surface-2:#EDEFFB;--track:#D9DCF2;
+  --c-out:rgb(70 76 150/.42);--c-out2:rgb(70 76 150/.14);--c-in:rgb(70 76 150/.13);--c-hi:rgb(255 255 255/.95);--c-acc:rgb(53 71 217/.2);
+  --clay:0 18px 28px -18px var(--c-out),0 4px 10px -3px var(--c-out2),inset 0 -6px 10px -3px var(--c-in),inset 0 4px 6px -2px var(--c-hi);
+  --clay-s:0 9px 14px -9px var(--c-out),0 2px 5px -1px var(--c-out2),inset 0 -4px 6px -2px var(--c-in),inset 0 3px 4px -1px var(--c-hi);
+  --clay-xs:0 5px 8px -6px var(--c-out),inset 0 -3px 4px -1px var(--c-in),inset 0 2px 3px var(--c-hi);
+  --clay-in:inset 0 3px 6px var(--c-in),inset 0 -2px 3px var(--c-hi);
+  --clay-acc:0 12px 18px -10px rgb(53 71 217/.7),inset 0 -5px 8px -2px rgb(16 22 110/.5),inset 0 3px 5px -1px rgb(255 255 255/.4)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"])[data-tone="sepia"]{--bg:#E8DCC3;--surface:#FDF7EA;--surface-2:#F1E7D1;--track:#DCCDAB;--c-out:rgb(112 84 36/.42);--c-out2:rgb(112 84 36/.14);--c-in:rgb(112 84 36/.15);--c-hi:rgb(255 255 255/.85)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"])[data-theme="dark"]{--bg:#121528;--surface:#232847;--surface-2:#181C35;--track:#2E3458;--c-out:rgb(0 0 0/.75);--c-out2:rgb(0 0 0/.4);--c-in:rgb(0 0 0/.38);--c-hi:rgb(255 255 255/.1);--c-acc:rgb(0 0 0/.3);
+  --clay-acc:0 12px 18px -10px rgb(0 0 0/.8),inset 0 -5px 8px -2px rgb(30 40 120/.55),inset 0 3px 5px -1px rgb(255 255 255/.35)}
+
+/* cards */
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mcard,html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mrows,html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mstat,html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) :is(.card,.home .card,.plan .card,.iv .card,.imp .card,.labs .card,.set,.rq,.sv-q,.iv-q,.mine,.tplan,.resume){border-color:transparent;border-radius:24px;box-shadow:var(--clay)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mstat{border-radius:22px}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .pset-new{border:2px dashed var(--line);box-shadow:none;background:transparent}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .msubj button{border-color:transparent;border-radius:24px;box-shadow:var(--clay)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .msubj button:hover{box-shadow:var(--clay)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .notes-body .sec,html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .notes-body .short{border-color:transparent;border-radius:24px;box-shadow:var(--clay)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .notes-body.rvs .sec{border-radius:0;box-shadow:none}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) :is(.mtop,.mhead) h1,html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) h1.mh1,html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mhead2 h2{font-weight:800}
+
+/* small raised pieces */
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mtile{border-radius:14px;box-shadow:var(--clay-xs)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mtile.lg{border-radius:17px}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .msubj .a .mi,html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .msubj .full .a .mi{border-radius:13px;box-shadow:var(--clay-xs)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .lk-aa{border-radius:13px;box-shadow:var(--clay-xs)}
+@supports (background:color-mix(in srgb,red 10%,white)){html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mtile{background:color-mix(in srgb,var(--t) 15%,var(--surface))}html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"])[data-theme="dark"] .mtile{background:color-mix(in srgb,var(--t) 26%,var(--surface))}}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mgo{border-radius:12px;box-shadow:0 5px 7px -5px var(--c-out),inset 0 -3px 4px -1px var(--c-acc),inset 0 2px 3px var(--c-hi)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mib,html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mbar .starbtn,html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .qhead .starbtn{border-color:transparent;border-radius:16px;box-shadow:var(--clay-s)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mib.bare,html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mib.soft{box-shadow:none}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mcal-h .mib{border-radius:12px;box-shadow:var(--clay-xs)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .dots button{border-radius:10px;box-shadow:var(--clay-xs)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .lk-th{border-color:transparent;border-radius:16px;box-shadow:var(--clay-s)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .lk-th[aria-checked="true"]{box-shadow:0 0 0 2.5px var(--accent),var(--clay-s)}
+
+/* buttons: they squash a little when pressed */
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .btn{min-height:48px;border-color:transparent;border-radius:18px;box-shadow:var(--clay-s);transition:transform .2s cubic-bezier(.34,1.56,.64,1),box-shadow .2s ease-out,background .15s}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .btn:not(:disabled):active{transform:translateY(2px) scale(.985);box-shadow:var(--clay-xs)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .btn.primary{border-color:transparent;box-shadow:var(--clay-acc)}
+@supports (background:color-mix(in srgb,red 10%,white)){html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .btn.primary{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 86%,#fff),var(--accent))}}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .btn.primary:not(:disabled):active{box-shadow:0 5px 8px -6px rgb(53 71 217/.7),inset 0 -2px 4px -1px rgb(16 22 110/.5),inset 0 2px 3px rgb(255 255 255/.3)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .btn.soft{border-color:transparent;box-shadow:0 8px 12px -9px var(--c-out),inset 0 -4px 6px -2px var(--c-acc),inset 0 3px 4px -1px var(--c-hi)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .btn.ghost{box-shadow:none}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .btn.on{box-shadow:0 8px 12px -8px var(--c-out),inset 0 -4px 6px -2px rgb(0 0 0/.42),inset 0 3px 4px -1px rgb(255 255 255/.22)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .btn.sm{min-height:38px;border-radius:14px}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .btn:disabled{box-shadow:var(--clay-in)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .lt-pr{border-radius:16px}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .chip{border-color:transparent;background:var(--surface);box-shadow:var(--clay-s);transition:transform .2s cubic-bezier(.34,1.56,.64,1),background .15s,color .15s}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .chip:active{transform:scale(.96)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .chip.on{border-color:transparent;background:var(--ink);color:var(--surface);box-shadow:0 8px 12px -8px var(--c-out),inset 0 -4px 6px -2px rgb(0 0 0/.42),inset 0 3px 4px -1px rgb(255 255 255/.22)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .chip.rc-x{border:1.5px dashed var(--line);box-shadow:none;background:transparent}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mchips{padding-block:6px 14px;margin-block:-6px -2px}
+
+/* wells: pressed in */
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .field,html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .msearch{border-color:transparent;border-radius:18px;background:var(--surface-2);box-shadow:var(--clay-in)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .field:focus,html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .msearch:focus-within{border-color:transparent;box-shadow:var(--clay-in),0 0 0 3px rgb(53 71 217/.3)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mseg,html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .hub-sw{border-radius:18px;background:var(--surface-2);box-shadow:var(--clay-in)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mseg button,html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .hub-sw button{border-radius:14px}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mseg button[aria-selected="true"],html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .hub-sw button[aria-pressed="true"]{background:var(--surface);box-shadow:var(--clay-xs)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mprog{height:10px;background:var(--surface-2);box-shadow:var(--clay-in)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mprog i{box-shadow:inset 0 -2px 3px rgb(0 0 0/.2),inset 0 2px 2px rgb(255 255 255/.4)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .msubj .mprog,html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .msteps .mprog{height:8px}
+
+/* the top card */
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mhero{border-radius:28px;background:linear-gradient(160deg,#4F5CEB 0%,#3240C9 100%);box-shadow:0 20px 30px -18px rgb(53 71 217/.75),inset 0 -8px 14px -4px rgb(16 22 110/.5),inset 0 5px 8px -2px rgb(255 255 255/.35)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mhero-t,html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mhero .d{color:rgba(255,255,255,.96)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mhero.dark{background:linear-gradient(160deg,#2B3365 0%,#171D40 100%);box-shadow:0 20px 30px -18px rgb(10 14 40/.8),inset 0 -8px 14px -4px rgb(0 0 0/.5),inset 0 5px 8px -2px rgb(255 255 255/.16)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mhero-a button{min-height:46px;border-radius:16px;box-shadow:0 8px 12px -8px rgb(10 14 70/.7),inset 0 -4px 6px -2px rgb(53 71 217/.24),inset 0 3px 4px -1px #fff;transition:transform .2s cubic-bezier(.34,1.56,.64,1)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mhero-a button:active{transform:translateY(2px) scale(.985)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mhero-a .ck{box-shadow:inset 0 -3px 5px rgb(10 14 70/.4),inset 0 2px 3px rgb(255 255 255/.3)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mhero.dark .mhero-a button{box-shadow:0 8px 12px -8px rgb(0 0 0/.7),inset 0 -4px 6px -2px rgb(16 22 110/.5),inset 0 3px 4px -1px rgb(255 255 255/.35)}
+
+/* calendar, answers, dialogs, bars */
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mcal button{border-radius:13px}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mcal .upcoming{background:var(--surface);box-shadow:var(--clay-xs)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mcal button:is(.done,.partial,.overdue){box-shadow:inset 0 -3px 4px -1px rgb(0 0 0/.12),inset 0 2px 3px rgb(255 255 255/.55)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mcal .now{background:var(--hero);color:#fff;box-shadow:var(--clay-acc)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .opt{border-radius:18px;box-shadow:var(--clay-s);transition:transform .2s cubic-bezier(.34,1.56,.64,1),box-shadow .2s}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .opt:not(.ok):not(.no):not([aria-checked="true"]){border-color:transparent}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .opt:not(:disabled):active{transform:scale(.985)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .opt .k{border-radius:10px;box-shadow:inset 0 -2px 3px var(--c-in),inset 0 2px 2px var(--c-hi)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .modal{border-color:transparent;border-radius:28px;box-shadow:0 30px 60px -20px rgb(20 24 60/.55),inset 0 -6px 10px -3px var(--c-in),inset 0 4px 6px -2px var(--c-hi)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .toast{border-radius:18px;box-shadow:0 12px 18px -10px rgb(20 24 60/.6),inset 0 -4px 6px -2px rgb(0 0 0/.4),inset 0 3px 4px -1px rgb(255 255 255/.2)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) #cbar{box-shadow:0 14px 20px -12px rgb(10 14 40/.7),inset 0 -4px 6px -2px rgb(0 0 0/.45),inset 0 3px 4px -1px rgb(255 255 255/.2)}
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .qfoot-fb{border-radius:18px}
+@media(max-width:900px){
+  html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mnav{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));padding:8px;border:0;border-radius:26px;box-shadow:0 18px 30px -14px var(--c-out),0 4px 10px -2px var(--c-out2),inset 0 -5px 8px -3px var(--c-in),inset 0 3px 5px -2px var(--c-hi),0 30px 0 22px var(--bg)}
+  html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mnav button[aria-selected="true"]>i{box-shadow:inset 0 -3px 4px -1px var(--c-acc),inset 0 2px 3px var(--c-hi)}
+  html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) body:not([data-nav="0"]):not(:has(.mfoot)) main{padding-bottom:calc(126px + env(safe-area-inset-bottom,0px))}
+  html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mfoot{border-top:0;border-radius:26px 26px 0 0;box-shadow:0 -14px 24px -16px var(--c-out),inset 0 4px 6px -2px var(--c-hi)}}
+@media(min-width:901px){html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mnav{border-right:0;box-shadow:12px 0 24px -20px var(--c-out)}html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mnav button{border-radius:14px}html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"]) .mnav button[aria-selected="true"]{box-shadow:inset 0 -3px 5px -1px var(--c-acc),inset 0 2px 3px var(--c-hi)}}
+/* High contrast keeps a real edge on every piece */
+html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"])[data-contrast="high"] :is(.mcard,.mrows,.mstat,.btn,.chip,.field,.msearch,.opt,.mib,.notes-body .sec,.notes-body .short),html#mbs#mbs#mbs:not([data-look="flat"]):not([data-tone="mono"])[data-contrast="high"] .msubj button{border-color:var(--line)}
+/* dark theme, any style: the letter on "your answer" in the explanation list stays readable */
+html#mbs#mbs#mbs[data-theme="dark"] .why-not li.yours .wk{color:#1A0B0A}
 </style>
 <style id="hub-fonts">
 /* Fonts the learner can choose on the Font and text screen. Each file is fetched only when its font is used.
@@ -2989,7 +3089,7 @@ html#mbs#mbs#mbs .mcal button.partial::before{content:"";position:absolute;right
     {id:'courier',name:'Courier Prime',kind:'Writing',note:'A typewriter face, as used for manuscripts',css:'"Courier Prime","Courier New",'+MONO}];
   var SIZES=[90,100,110,120,135],CONTRASTS=[['soft','Soft'],['std','Standard'],['high','High']];
   var THEMES=[['auto','Auto'],['light','Light'],['sepia','Sepia'],['mono','Black & white'],['dark','Dark']],SPACINGS=[['compact','Compact'],['std','Normal'],['relaxed','Relaxed']],WIDTHS=[['narrow','Narrow'],['std','Normal'],['wide','Wide']];
-  var LH={compact:'1.42',relaxed:'1.85'};
+  var LH={compact:'1.42',relaxed:'1.85'},LOOKS=[['clay','Clay'],['flat','Flat']];
   var mq=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;
   /* settings are stored as JSON; the theme the apps themselves store is a plain word, so both are read */
   function read(k,d){var v;try{v=localStorage.getItem('gk-'+k);}catch(e){return d;}if(v==null)return d;try{return JSON.parse(v);}catch(e){return v;}}
@@ -2999,8 +3099,8 @@ html#mbs#mbs#mbs .mcal button.partial::before{content:"";position:absolute;right
     var font=FONTS.filter(function(x){return x.id===f;})[0]||FONTS[0];if(SIZES.indexOf(z)<0)z=100;
     var c=pick(CONTRASTS,read('contrast','std'),'std'),th=pick(THEMES,read('theme-mode',null),read('theme','light')==='dark'?'dark':'light');
     var sp=pick(SPACINGS,read('spacing','std'),'std'),w=pick(WIDTHS,read('measure','std'),'std');
-    return{font:font,size:z,contrast:c,contrastName:name(CONTRASTS,c),theme:th,themeName:name(THEMES,th),spacing:sp,width:w,dark:th==='dark'||(th==='auto'&&!!(mq&&mq.matches))};}
-  function apply(){var r=document.documentElement,s=state(),was=r.getAttribute('data-theme')+'/'+(r.getAttribute('data-tone')||'');
+    return{font:font,size:z,contrast:c,contrastName:name(CONTRASTS,c),theme:th,themeName:name(THEMES,th),spacing:sp,width:w,look:pick(LOOKS,read('look','clay'),'clay'),dark:th==='dark'||(th==='auto'&&!!(mq&&mq.matches))};}
+  function apply(){var r=document.documentElement,s=state(),was=r.getAttribute('data-theme')+'/'+(r.getAttribute('data-tone')||'')+'/'+(r.getAttribute('data-look')||'');
     r.setAttribute('data-theme',s.dark?'dark':'light');
     if(s.theme==='sepia'||s.theme==='mono')r.setAttribute('data-tone',s.theme);else r.removeAttribute('data-tone');
     try{localStorage.setItem('gk-theme',s.dark?'dark':'light');}catch(e){}
@@ -3008,13 +3108,14 @@ html#mbs#mbs#mbs .mcal button.partial::before{content:"";position:absolute;right
     r.setAttribute('data-font',s.font.id);
     if(s.size===100){r.style.removeProperty('--z');r.removeAttribute('data-z');}else{r.style.setProperty('--z',String(s.size/100));r.setAttribute('data-z',String(s.size));}
     if(s.contrast==='std')r.removeAttribute('data-contrast');else r.setAttribute('data-contrast',s.contrast);
+    if(s.look==='flat')r.setAttribute('data-look','flat');else r.removeAttribute('data-look');
     if(LH[s.spacing])r.style.setProperty('--lh',LH[s.spacing]);else r.style.removeProperty('--lh');
     if(s.width==='std')r.removeAttribute('data-measure');else r.setAttribute('data-measure',s.width);
     /* the app repaints what it colours itself: the phone's status bar and any drawn diagrams */
-    if(was!==r.getAttribute('data-theme')+'/'+(r.getAttribute('data-tone')||'')&&window.HUB_API&&window.HUB_API.themed){try{window.HUB_API.themed();}catch(e){}}}
+    if(was!==r.getAttribute('data-theme')+'/'+(r.getAttribute('data-tone')||'')+'/'+(r.getAttribute('data-look')||'')&&window.HUB_API&&window.HUB_API.themed){try{window.HUB_API.themed();}catch(e){}}}
   if(mq){var follow=function(){if(state().theme==='auto')apply();};if(mq.addEventListener)mq.addEventListener('change',follow);else if(mq.addListener)mq.addListener(follow);}
   var KEYS={theme:'theme-mode',size:'zoom',width:'measure'};
-  H.look={fonts:FONTS,sizes:SIZES,contrasts:CONTRASTS,themes:THEMES,spacings:SPACINGS,widths:WIDTHS,state:state,apply:apply,
+  H.look={fonts:FONTS,sizes:SIZES,contrasts:CONTRASTS,themes:THEMES,spacings:SPACINGS,widths:WIDTHS,looks:LOOKS,state:state,apply:apply,
     set:function(k,v){try{localStorage.setItem('gk-'+(KEYS[k]||k),JSON.stringify(v));}catch(e){}apply();},
     summary:function(){var s=state();return s.themeName+' · '+s.font.name+' · '+s.size+'%'+(s.contrast==='std'?'':' · '+s.contrastName+' contrast');}};
   apply();
@@ -5198,7 +5299,7 @@ function markView(){const b=document.body;b.dataset.v=view;const own=['look','qu
 // ---------- Font and text: the font, text size and contrast of the whole app (the choices live in HUB.look)
 function renderLook(){const m=$('#main'),w=el('div',{class:'wrap'}),L=HUB.look,cur=L.state(),again=()=>{const y=scrollY;render();window.scrollTo(0,y);},seg=(list,v,k)=>mSeg(list,v,x=>{L.set(k,x);again();},'lk-seg');
   put(w,mBar('Appearance',()=>goView('account')),
-    mHead('Theme','','margin-top:6px'),el('div',{class:'lk-themes',role:'radiogroup','aria-label':'Theme'},...L.themes.map(([k,l])=>el('button',{type:'button',class:'lk-th','data-th':k,role:'radio','aria-checked':String(k===cur.theme),onclick:()=>{L.set('theme',k);again();}},el('span',{class:'lk-sw','aria-hidden':'true'},el('i'),el('i')),el('span',{text:l})))),cur.theme==='auto'?el('p',{class:'mnote',text:'Auto follows the light or dark setting of your phone.'}):null,
+    mHead('Theme','','margin-top:6px'),el('div',{class:'lk-themes',role:'radiogroup','aria-label':'Theme'},...L.themes.map(([k,l])=>el('button',{type:'button',class:'lk-th','data-th':k,role:'radio','aria-checked':String(k===cur.theme),onclick:()=>{L.set('theme',k);again();}},el('span',{class:'lk-sw','aria-hidden':'true'},el('i'),el('i')),el('span',{text:l})))),cur.theme==='auto'?el('p',{class:'mnote',text:'Auto follows the light or dark setting of your phone.'}):null,mHead('Style'),seg(L.looks,cur.look,'look'),el('p',{class:'mnote',text:cur.theme==='mono'?'Black & white is always flat, whichever style is chosen.':'Clay gives cards and buttons a soft, raised shape. Flat is the plainer look the app had before.'}),
     el('section',{class:'mcard lk-prev',style:'margin-top:16px'},el('strong',{text:'A good note is short and clear'}),el('p',{text:'Read it once today and again after a week. The second reading is where most of it stays. 0123456789'}),el('span',{class:'mnote',text:L.summary()})),
     mHead('Font'),el('div',{class:'mrows lk-fonts',role:'radiogroup','aria-label':'Font'},...L.fonts.map(f=>el('button',{type:'button',class:'mrow',role:'radio','aria-checked':String(f.id===cur.font.id),onclick:()=>{L.set('font',f.id);again();}},
       el('span',{class:'lk-aa','aria-hidden':'true',style:'font-family:'+f.css,text:'Aa'}),el('span',{class:'mrow-b'},el('strong',{style:'font-family:'+f.css,text:f.name}),el('span',{text:f.kind+' · '+f.note})),f.id===cur.font.id?mi('check',20):null))),
@@ -7962,7 +8063,7 @@ function markView(){const b=document.body;b.dataset.v=view;const own=['look','qu
 // ---------- Font and text: the font, text size and contrast of the whole app (the choices live in HUB.look)
 function renderLook(){const m=$('#main'),w=el('div',{class:'wrap'}),L=HUB.look,cur=L.state(),again=()=>{const y=scrollY;render();window.scrollTo(0,y);},seg=(list,v,k)=>mSeg(list,v,x=>{L.set(k,x);again();},'lk-seg');
   put(w,mBar('Appearance',()=>goView('account')),
-    mHead('Theme','','margin-top:6px'),el('div',{class:'lk-themes',role:'radiogroup','aria-label':'Theme'},...L.themes.map(([k,l])=>el('button',{type:'button',class:'lk-th','data-th':k,role:'radio','aria-checked':String(k===cur.theme),onclick:()=>{L.set('theme',k);again();}},el('span',{class:'lk-sw','aria-hidden':'true'},el('i'),el('i')),el('span',{text:l})))),cur.theme==='auto'?el('p',{class:'mnote',text:'Auto follows the light or dark setting of your phone.'}):null,
+    mHead('Theme','','margin-top:6px'),el('div',{class:'lk-themes',role:'radiogroup','aria-label':'Theme'},...L.themes.map(([k,l])=>el('button',{type:'button',class:'lk-th','data-th':k,role:'radio','aria-checked':String(k===cur.theme),onclick:()=>{L.set('theme',k);again();}},el('span',{class:'lk-sw','aria-hidden':'true'},el('i'),el('i')),el('span',{text:l})))),cur.theme==='auto'?el('p',{class:'mnote',text:'Auto follows the light or dark setting of your phone.'}):null,mHead('Style'),seg(L.looks,cur.look,'look'),el('p',{class:'mnote',text:cur.theme==='mono'?'Black & white is always flat, whichever style is chosen.':'Clay gives cards and buttons a soft, raised shape. Flat is the plainer look the app had before.'}),
     el('section',{class:'mcard lk-prev',style:'margin-top:16px'},el('strong',{text:'A good note is short and clear'}),el('p',{text:'Read it once today and again after a week. The second reading is where most of it stays. 0123456789'}),el('span',{class:'mnote',text:L.summary()})),
     mHead('Font'),el('div',{class:'mrows lk-fonts',role:'radiogroup','aria-label':'Font'},...L.fonts.map(f=>el('button',{type:'button',class:'mrow',role:'radio','aria-checked':String(f.id===cur.font.id),onclick:()=>{L.set('font',f.id);again();}},
       el('span',{class:'lk-aa','aria-hidden':'true',style:'font-family:'+f.css,text:'Aa'}),el('span',{class:'mrow-b'},el('strong',{style:'font-family:'+f.css,text:f.name}),el('span',{text:f.kind+' · '+f.note})),f.id===cur.font.id?mi('check',20):null))),
