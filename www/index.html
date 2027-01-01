@@ -739,6 +739,70 @@ html#mbs#mbs#mbs .mcal button.partial::before{content:"";position:absolute;right
 /* dark theme, any style: the letter on "your answer" in the explanation list stays readable */
 html#mbs#mbs#mbs[data-theme="dark"] .why-not li.yours .wk{color:#1A0B0A}
 </style>
+<style id="hub-motion">
+/* ================= Motion =================
+   One place for how the app moves, on both tracks. The script at the end of the page marks a screen's blocks
+   (.mo-i, .mo-f) only when the screen itself changes, so typing, ticking a box or any other redraw of the same
+   screen does not replay the entrance. Everything here uses the translate and scale properties, which leave an
+   element's own transform alone. Learners who ask their device for less motion get none of it. */
+html#mbs{--mo-out:cubic-bezier(.16,1,.3,1);--mo-spring:cubic-bezier(.34,1.56,.64,1)}
+@keyframes mo-rise{from{opacity:0;translate:0 14px}}
+@keyframes mo-slide{from{opacity:0;translate:22px 0}}
+@keyframes mo-fade{from{opacity:0}}
+@keyframes mo-out{to{opacity:0;translate:0 6px}}
+@keyframes mo-sheet{from{opacity:0;translate:0 18px;scale:.97}}
+@keyframes mo-pop{0%{scale:.6}60%{scale:1.12}100%{scale:1}}
+@keyframes mo-ok{0%{scale:1}40%{scale:1.025}100%{scale:1}}
+@keyframes mo-shake{0%,100%{translate:0 0}20%{translate:-6px 0}40%{translate:5px 0}60%{translate:-3px 0}80%{translate:2px 0}}
+@keyframes mo-grow{from{scale:0 1}}
+@keyframes mo-ring{from{stroke-dasharray:0 1000}}
+@keyframes mo-fall{0%{opacity:1;translate:0 0;rotate:0deg}65%{opacity:1}100%{opacity:0;translate:var(--mo-x) var(--mo-y);rotate:var(--mo-r)}}
+
+/* a screen arriving: its blocks rise in one after another */
+html#mbs#mbs#mbs .mo-i{animation:mo-rise .5s var(--mo-out) backwards;animation-delay:calc(var(--mo-n,0)*50ms)}
+html#mbs#mbs#mbs .mo-f{animation:mo-fade .35s ease-out backwards}
+/* the next question comes in from the side */
+html#mbs#mbs#mbs body[data-v="quiz"] .mo-i{animation-name:mo-slide;animation-duration:.38s;animation-delay:calc(var(--mo-n,0)*30ms)}
+/* bars fill and rings draw as their screen arrives */
+html#mbs#mbs#mbs .mo-i .mprog i{transform-origin:0 50%;animation:mo-grow .8s var(--mo-out) .18s backwards}
+html#mbs#mbs#mbs .mo-i .mring circle+circle{animation:mo-ring 1s var(--mo-out) .15s backwards}
+
+/* pressing: rows, chips, answers and tiles give a little under the finger */
+html#mbs#mbs#mbs :is(.mrow,.chip,.opt,.lb-opt,button.mcard,.mib,.mgo,.mcal button,.hub-sw button,.list .item){transition:scale .2s var(--mo-out),background-color .12s,color .12s,border-color .12s,box-shadow .15s,transform .12s}
+html#mbs#mbs#mbs :is(.mrow,.opt,.lb-opt,button.mcard,.list .item):active:not(:disabled){scale:.98}
+html#mbs#mbs#mbs :is(.chip,.mib,.mgo,.mcal button,.hub-sw button):active:not(:disabled){scale:.94}
+html#mbs#mbs#mbs .mnav button>i{transition:scale .2s var(--mo-out),background-color .2s}
+html#mbs#mbs#mbs .mnav button:active>i{scale:.9}
+html#mbs#mbs#mbs .mnav button>i.mo-pop{animation:mo-pop .42s var(--mo-spring)}
+@media(hover:hover){
+  html#mbs#mbs#mbs :is(.mrow,button.mcard) .mtile{transition:scale .25s var(--mo-spring)}
+  html#mbs#mbs#mbs :is(.mrow,button.mcard):hover .mtile{scale:1.08}
+  html#mbs#mbs#mbs .mrow>svg:last-child{transition:translate .2s var(--mo-out)}
+  html#mbs#mbs#mbs .mrow:hover>svg:last-child{translate:3px 0}
+}
+
+/* answering a question */
+html#mbs#mbs#mbs body[data-v="quiz"] .opt.sel .k{animation:mo-pop .32s var(--mo-spring)}
+html#mbs#mbs#mbs body[data-v="quiz"] .opt.ok{animation:mo-ok .45s ease-out}
+html#mbs#mbs#mbs body[data-v="quiz"] .opt.ok .k{animation:mo-pop .4s var(--mo-spring)}
+html#mbs#mbs#mbs body[data-v="quiz"] .opt.no{animation:mo-shake .4s ease-out}
+
+/* things that open over the page */
+html#mbs#mbs#mbs .modal-bg{animation:mo-fade .2s ease-out}
+html#mbs#mbs#mbs .modal-bg:not(.mfirst) .modal{animation:mo-sheet .34s var(--mo-out)}
+html#mbs#mbs#mbs .pop{animation:mo-sheet .22s var(--mo-out)}
+html#mbs#mbs#mbs .toast{animation:mo-rise .3s var(--mo-out),mo-out .25s ease-in 1.5s forwards}
+
+/* a high score */
+.mo-burst{position:fixed;width:0;height:0;z-index:96;pointer-events:none}
+.mo-burst i{position:absolute;left:-4px;top:-4px;width:8px;height:12px;border-radius:2px;animation:mo-fall 1.5s cubic-bezier(.12,.7,.3,1) forwards}
+
+@media(prefers-reduced-motion:reduce){
+  html#mbs#mbs#mbs :is(.mo-i,.mo-f,.mo-pop,.modal-bg,.modal,.pop,.toast,.opt,.opt .k,.mprog i,.mring circle){animation:none!important}
+  html#mbs#mbs#mbs :is(.mrow,.chip,.opt,.lb-opt,button.mcard,.mib,.mgo,.mcal button,.hub-sw button,.list .item,.mnav button>i):active{scale:none}
+  .mo-burst{display:none}
+}
+</style>
 <style id="hub-fonts">
 /* Fonts the learner can choose on the Font and text screen. Each file is fetched only when its font is used.
    All are under the SIL Open Font License 1.1; the licence texts are in fonts/licenses. */
@@ -968,6 +1032,66 @@ HUB.cross=function(REALM){
   }else if(ret){try{localStorage.removeItem('hub-return');}catch(e){}}
 };
 HUB.boot();
+</script>
+<script id="hub-motion-js">
+/* Motion, the part that needs to know when a screen has changed (the styles are in #hub-motion).
+   A screen is told apart by its track, its view and its heading. Only a new screen gets the entrance, the count-up
+   and the tab pop; a redraw of the same screen is left still. */
+(function(){
+  var still=window.matchMedia?matchMedia('(prefers-reduced-motion: reduce)'):{matches:false};
+  /* blocks that hold bars fixed to the window: these only fade, because a moving parent would carry the bar with it */
+  var PINNED='.mfoot,#cbar,.cbar,.fc,.reader,.ttsbar,.nsbar,.csearch,.ed-bar,.ed-fab,.ed-dock,.ed-snack,.imp-foot,.iv-bar,.ch-side,#readBar,.focus-exit,.dg-swipe';
+  var lastKey=null,lastWrap=null,lastTab=null;
+  function mark(e,n){
+    if(e.matches(PINNED)||e.querySelector(PINNED)){e.classList.add('mo-f');return n;}
+    e.style.setProperty('--mo-n',Math.min(n,9));e.classList.add('mo-i');return n+1;}
+  function countUp(b){
+    var t=b.firstChild,m=t&&t.nodeType===3&&/^(\d+)%$/.exec(t.nodeValue);if(!m)return;
+    var to=+m[1],t0=0;if(to<2)return;
+    t.nodeValue='0%';
+    (function step(now){
+      if(!t.isConnected)return;
+      if(!t0)t0=now;
+      var k=Math.min(1,(now-t0)/900),e=1-Math.pow(1-k,3);
+      t.nodeValue=Math.round(to*e)+'%';
+      if(k<1)requestAnimationFrame(step);})(performance.now());}
+  function burst(at){
+    var r=at.getBoundingClientRect(),box=document.createElement('div'),cols=['#3547D9','#F5B301','#167A4A','#E5484D','#7C5CFF','#00A3A3'];
+    box.className='mo-burst';box.style.left=Math.round(r.left+r.width/2)+'px';box.style.top=Math.round(r.top+r.height/2)+'px';box.setAttribute('aria-hidden','true');
+    for(var i=0;i<36;i++){var p=document.createElement('i'),a=Math.random()*Math.PI*2,d=90+Math.random()*170;
+      p.style.background=cols[i%cols.length];
+      p.style.setProperty('--mo-x',Math.round(Math.cos(a)*d)+'px');
+      p.style.setProperty('--mo-y',Math.round(Math.sin(a)*d*0.7+150)+'px');
+      p.style.setProperty('--mo-r',Math.round(Math.random()*720-360)+'deg');
+      p.style.animationDelay=Math.round(Math.random()*120)+'ms';box.appendChild(p);}
+    document.body.appendChild(box);setTimeout(function(){box.remove();},1900);}
+  function screen(){
+    var main=document.getElementById('main'),wrap=main&&main.firstElementChild;
+    if(!wrap||wrap===lastWrap)return;
+    lastWrap=wrap;
+    var h=wrap.querySelector('h1'),key=document.documentElement.getAttribute('data-track')+'|'+document.body.dataset.v+'|'+(h?h.textContent:'');
+    if(key===lastKey)return;
+    var first=lastKey===null;lastKey=key;
+    if(still.matches)return;
+    var n=0,kids=wrap.children,i,j;
+    for(i=0;i<kids.length;i++){
+      if(kids[i].classList.contains('h3-g')){ /* Home is two columns: step through what is inside them */
+        var cols=kids[i].children;for(j=0;j<cols.length;j++)Array.prototype.forEach.call(cols[j].children,function(e){n=mark(e,n);});
+      }else n=mark(kids[i],n);}
+    var top=wrap.querySelector('.mres-top .mring'),high=top&&parseInt(top.textContent,10)>=90;
+    Array.prototype.forEach.call(wrap.querySelectorAll('.mring b'),countUp);
+    if(!first&&high)burst(top);}
+  function tab(){
+    var nav=document.getElementById('modeNav'),on=nav&&nav.querySelector('button[aria-selected="true"]'),name=on?on.textContent:null;
+    if(name===lastTab)return;
+    var first=lastTab===null;lastTab=name;
+    if(first||!on||still.matches)return;
+    var i=on.querySelector('i');if(i)i.classList.add('mo-pop');}
+  /* Runs before the browser paints the change, so a new screen never shows for a frame without its entrance. */
+  function seen(){try{screen();tab();}catch(e){}}
+  new MutationObserver(seen).observe(document.body,{childList:true,subtree:true});
+  seen();
+})();
 </script>
 </body>
 </html>
