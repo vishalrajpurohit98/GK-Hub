@@ -1,10 +1,19 @@
 // Offline worker for the merged app, Tech and GK (website only; the Android app carries its own files).
-// Pages load from the saved copy straight away while a fresh copy is fetched behind the scenes.
-const CACHE = 'gk-hub-v2';
-const SHELL = ['./', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon.svg',
+// Pages load from the saved copy straight away. A newer copy is looked for behind the scenes, at most
+// once every ten minutes, and all the app's files are replaced together so they always match each other.
+const CACHE = 'gk-hub-v3';
+// The app itself: the page, its settings, and each track's script, data and styles.
+const APP = ['./', 'config.js', 'manifest.webmanifest',
+  'app/gk.js', 'app/gk.json', 'app/gk-base.css', 'app/gk-plus.css',
+  'app/tech.js', 'app/tech.json', 'app/tech-base.css', 'app/tech-plus.css'];
+// Saved once and kept: these never change under the same name. After changing an icon or a font, raise the number in CACHE.
+const SHELL = [...APP, 'icons/icon-192.png', 'icons/icon.svg',
   'vendor/firebase/firebase-app.js', 'vendor/firebase/firebase-auth.js', 'vendor/firebase/firebase-firestore.js',
   'vendor/ajax_libs_xlsx_0.18.5_xlsx.full.min.js', 'vendor/ajax_libs_jszip_3.10.1_jszip.min.js',
   'vendor/ajax_libs_jspdf_2.5.1_jspdf.umd.min.js', 'vendor/ajax_libs_jspdf-autotable_3.8.2_jspdf.plugin.autotable.min.js'];
+const CHECK_EVERY = 10 * 60 * 1000;
+const abs = u => new URL(u, self.registration.scope).href;
+const APP_KEYS = APP.map(abs), STAMP = abs('__checked');
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
@@ -21,17 +30,43 @@ async function tellPages() {
   for (const c of await self.clients.matchAll({ type: 'window' })) c.postMessage({ type: 'updated' });
 }
 
-// Fetch a fresh copy, save it, and tell open pages if an app file changed.
-async function refresh(key, watch) {
+// What the server says identifies this version of a file. Empty when the server gives nothing to go by.
+const mark = r => r ? (r.headers.get('etag') || [r.headers.get('last-modified'), r.headers.get('content-length')].filter(Boolean).join('/')) : '';
+async function differs(old, res) {
+  if (!old) return true;
+  const a = mark(old), b = mark(res);
+  if (a && b) return a !== b;
+  return await old.clone().text() !== await res.clone().text();   // no version marks: compare the contents
+}
+
+// Look for a newer copy of the app. Nothing is replaced unless every file arrived, so the page, the scripts
+// and the data never come from different versions. Open pages are told when something changed.
+let checking = null;
+function checkForUpdate() {
+  return checking || (checking = (async () => {
+    const cache = await caches.open(CACHE);
+    const last = await cache.match(STAMP);
+    if (last && Date.now() - (+await last.text() || 0) < CHECK_EVERY) return;
+    await cache.put(STAMP, new Response(String(Date.now())));
+    const got = await Promise.all(APP_KEYS.map(async key => {
+      const res = await fetch(key, { cache: 'no-cache' });
+      if (!res.ok || res.redirected) throw new Error('fetch ' + key);
+      return { key, res, changed: await differs(await cache.match(key), res) };
+    }));
+    const changed = got.filter(x => x.changed);
+    if (!changed.length) return;
+    await Promise.all(changed.map(x => cache.put(x.key, x.res)));
+    await tellPages();
+  })().catch(() => {}).then(() => { checking = null; }));
+}
+
+// Any other file: from the saved copy if there is one, otherwise fetched and saved.
+async function saved(key, request) {
   const cache = await caches.open(CACHE);
-  const old = await cache.match(key);
-  const res = await fetch(key, { cache: 'no-cache' });
-  if (!res.ok || res.redirected) return res;
-  const copy = res.clone(), forText = watch && old ? res.clone() : null;
-  const before = forText ? await old.text() : null;
-  const changed = forText ? before !== await forText.text() : false;
-  await cache.put(key, copy);
-  if (changed) await tellPages();
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const res = await fetch(request);
+  if (res.ok && !res.redirected && res.type === 'basic') cache.put(key, res.clone()).catch(() => {});
   return res;
 }
 
@@ -39,13 +74,9 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/__/')) return;
   const page = e.request.mode === 'navigate';
-  const key = page ? new URL('./', self.registration.scope).href : url.href.split('#')[0];
-  // Library files carry their version in the name, so the saved copy is final.
-  const fixed = url.pathname.includes('/vendor/ajax') || url.pathname.includes('/vendor/npm');
-  const cached = caches.open(CACHE).then(c => c.match(key));
-  const fresh = cached.then(hit => (hit && fixed) ? hit : refresh(key, page || url.pathname.endsWith('/config.js')));
-  e.waitUntil(fresh.catch(() => {}));
-  e.respondWith(cached.then(hit => hit || fresh));
+  const key = page ? abs('./') : url.href.split('#')[0];
+  if (page) e.waitUntil(checkForUpdate());
+  e.respondWith(saved(key, e.request));
 });
 
 // ---------- Daily study reminder (browsers that support background sync)
