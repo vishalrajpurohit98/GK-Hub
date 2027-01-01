@@ -57,8 +57,6 @@ public class StudyWidget extends AppWidgetProvider {
                 JSONObject o = new JSONObject(json);
                 if (!o.optBoolean("plan", false)) {
                     line = "Turn on the study plan to see your day here";
-                    btn = "Quick cards";
-                    btnUrl = "gkhub://quick";
                 } else {
                     String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
                     JSONArray days = o.optJSONArray("days");
@@ -77,16 +75,12 @@ public class StudyWidget extends AppWidgetProvider {
                         title = "Day " + d.optInt("day") + " \u00b7 Today";
                         if (d.optBoolean("done")) {
                             line = "All done for today \u2713";
-                            sub = "Nice work. A 5-minute card round keeps it fresh.";
+                            sub = "Nice work.";
                             if (tomorrow != null && !tomorrow.optBoolean("free"))
                                 next = "Tomorrow: " + tomorrow.optString("line");
-                            btn = "Quick cards";
-                            btnUrl = "gkhub://quick";
                         } else if (d.optBoolean("free")) {
                             line = "No study planned today";
-                            sub = "Rest day, or try a quick card round.";
-                            btn = "Quick cards";
-                            btnUrl = "gkhub://quick";
+                            sub = "Rest day.";
                         } else {
                             line = d.optString("line");
                             int over = d.optInt("over");

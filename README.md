@@ -101,10 +101,10 @@ saves the choice and reloads the page into the other side. Neither app's study l
 | Saved on the device under | `sh-…` and `mcq-…` | `gk-…` and `gq-…` |
 | Saved in the cloud under | `gkhub/{you}/tech-…` | `gkhub/{you}/…` (unchanged) |
 | Timetable | 90 days | 3 or 6 months |
-| Practise tab holds | Quick cards, Mixed test, Missed questions, Interview prep | Quick cards, Mixed test, Missed questions, games, quick reference |
+| Practise screen holds | Mixed test, Missed questions, Interview prep | Mixed test, Missed questions, games, quick reference |
 
-Shared by both sides: sign-in, dark mode, the font, text size and contrast, the AI tutor key and model,
-voice settings, the fingerprint lock, the daily reminder time.
+Shared by both sides: sign-in, the theme, font, text size, line spacing, line width and contrast, recent
+searches, the AI tutor key and model, voice settings, the fingerprint lock, the daily reminder time.
 
 - **Backup** (Account > Backup and restore) makes one file with both sides. A backup made before the two
   apps were joined holds GK only; restoring it leaves Tech progress alone.
@@ -113,21 +113,39 @@ voice settings, the fingerprint lock, the daily reminder time.
   a side that has not been opened for two weeks drops out until it is opened again.
 - **The dot on the switch** means the other side has timetable work left today. Home also shows a card,
   for example *Tech today: a test · about 15 min*, that switches to it.
-- **Search** on the Learn tab also lists matching chapters of the other side, under *In Tech* or *In GK*.
-  Tapping one switches side and opens the chapter.
-- **Account** has the same layout on both sides: sign-in, then *Whole app* (dark mode, font and text, AI
-  tutor, backup, install), then *This track* (plan and reminders, download notes). Backup itself lives on
-  the GK side; opened from Tech it comes back to Tech when you leave it.
-- **Four tabs, each for one question.** *Home*: what do I do now (the next chapter, today's tasks with
+- **Search** is on the Learn tab, and the search button at the top of Home and Progress opens it. It finds
+  chapters, text inside the notes and starred questions; a starred question opens in Starred with its
+  answer shown. It also lists matching chapters of the other side, under *In Tech* or *In GK*; tapping one
+  switches side and opens the chapter. An empty search field shows the last six searches.
+- **Account** has the same layout on both sides: sign-in, then *Whole app* (appearance, AI tutor, backup,
+  install), then *This track* (plan and reminders, download notes). When signed in it says when the last
+  sync was (*Last synced 2 minutes ago*). Without a connection every tab shows a small *Offline* label and
+  Account says that changes are kept on the device. Backup itself lives on the GK side; opened from Tech
+  it comes back to Tech when you leave it.
+- **Three tabs, each for one question.** *Home*: what do I do now (today's chapter, today's tasks with
   their tick boxes, anything not finished, the other track's card, then the calendar and the plan bar;
-  the timetable has no tab of its own). *Learn*: where are the notes (subjects, search, Starred, Import a
-  Word file). *Practise*: how do I test myself (every exercise). *Progress*: how am I doing (figures only).
-  Weak chapters are listed on Progress and as the *Needs review* filter on Learn, by the same rule (latest
-  score below 70%).
-- **Font and text** (Account) sets the font, the text size (90% to 135%) and the contrast (Soft, Standard,
-  High) for the whole app on this device. The eight fonts are in `www/fonts`; each file is fetched only
-  when its font is used. All are under the SIL Open Font License 1.1, and the licence texts are in
-  `www/fonts/licenses`.
+  the timetable has no tab of its own). On a day with no chapter Home says so and names the next chapter
+  and its date; it does not offer to read ahead. *Learn*: where are the notes (subjects, search, Starred,
+  Import a Word file), with a *Practise* button at the top that opens every exercise. *Progress*: how am I
+  doing (figures only). Weak chapters are listed on Progress and as the *Needs review* filter on Learn, by
+  the same rule (latest score below 70%).
+- **Up to five tests in a chapter.** The Practice tab of a chapter has the test that comes with it, and a
+  card that lets AI write the next one from the chapter notes (20 questions, with your own Gemini or Groq
+  key): *Key ideas*, *New situations*, *Tricky cases*, *Full revision*. Each request lists the questions
+  the chapter already has so they are not repeated. The ⋯ on a test views or downloads its questions; on a
+  test written by AI it can also review them or write new ones. These tests are saved like any other set
+  (on the device, in the cloud and in backups), and their questions take part in mixed tests, missed
+  questions and Quick revision.
+- **No flashcards.** Flashcards and Quick cards are no longer shown anywhere, including the Android widget
+  and app shortcut. What was recorded about cards stays in storage.
+- **Undo.** Ticking, un-ticking or moving a task shows *Undo* for a few seconds. It takes back only what
+  that one action changed, so a change that arrived from another device in between is kept.
+- **After a test on several chapters**, the mistakes are grouped by chapter, each with a *Revise* button.
+- **Appearance** (Account) sets the theme (Auto, which follows the phone, Light, Sepia, Black & white,
+  Dark), the font, the text size (90% to 135%), the line spacing and line width of the notes, and the
+  contrast (Soft, Standard, High), for the whole app on this device. The eight fonts are in `www/fonts`;
+  each file is fetched only when its font is used. All are under the SIL Open Font License 1.1, and the
+  licence texts are in `www/fonts/licenses`.
 - **GK no longer has Explain it or the News diary.** Their timetable tasks are gone too. Questions and
   diary entries written earlier stay in storage, in the cloud and in backups; they are just not shown.
 - **Links from the Android widget, shortcuts and the read-aloud notice** use `gkhub://`. Both sides follow

@@ -57,8 +57,8 @@ function work(x) { return !!(x && (x.n || x.r || x.t)); }
 function remindText(name, ownLabel, own, o, ds, kind) {
   const oOn = !!(o && o.plan), od = oOn && o.days ? o.days[ds] : null, end = n => kind === 'native' ? ' · about ' + n + ' min' : ' today';
   if (!work(od)) {
-    if (!own) return oOn ? (kind === 'native' ? null : { title: name, body: 'All done for today ✓ — a quick flashcard round?' }) : { title: name, body: 'Time for today’s study — 15 minutes keeps it fresh.' };
-    if (!work(own)) return kind === 'native' ? null : { title: name, body: 'Day ' + own.day + ': all done for today ✓ — a quick flashcard round?' };
+    if (!own) return oOn ? (kind === 'native' ? null : { title: name, body: 'All done for today ✓' }) : { title: name, body: 'Time for today’s study — 15 minutes keeps it fresh.' };
+    if (!work(own)) return kind === 'native' ? null : { title: name, body: 'Day ' + own.day + ': all done for today ✓' };
     return { title: name + ' · Day ' + own.day, body: line(own) + end(mins(own)) };
   }
   if (!work(own)) return { title: name, body: o.label + ': ' + line(od) + end(mins(od)) };
