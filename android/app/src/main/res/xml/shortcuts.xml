@@ -13,18 +13,6 @@
             android:targetClass="com.vishalrajpurohit.gkhub.MainActivity"/>
     </shortcut>
     <shortcut
-        android:icon="@drawable/ic_sc_cards"
-        android:enabled="true"
-        android:shortcutId="quick"
-        android:shortcutShortLabel="@string/sc_quick"
-        android:shortcutLongLabel="@string/sc_quick_long">
-        <intent
-            android:targetPackage="com.vishalrajpurohit.gkhub"
-            android:action="android.intent.action.VIEW"
-            android:data="gkhub://quick"
-            android:targetClass="com.vishalrajpurohit.gkhub.MainActivity"/>
-    </shortcut>
-    <shortcut
         android:icon="@drawable/ic_sc_resume"
         android:enabled="true"
         android:shortcutId="resume"
