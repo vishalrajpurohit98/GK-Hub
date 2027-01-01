@@ -150,7 +150,8 @@ searches, the AI tutor key and model, voice settings, the fingerprint lock, the 
   inside and return it when closed, short messages are announced to screen readers, and tests written
   by AI say that AI can get a question wrong.
 - **Appearance** (Account) sets the theme (Auto, which follows the phone, Light, Sepia, Black & white,
-  Dark), the font, the text size (90% to 135%), the line spacing and line width of the notes, and the
+  Dark), the style (Clay: soft raised shapes, the default; or Flat: the plainer earlier look; Black &
+  white is always flat), the font, the text size (90% to 135%), the line spacing and line width of the notes, and the
   contrast (Soft, Standard, High), for the whole app on this device. The eight fonts are in `www/fonts`;
   each file is fetched only when its font is used. All are under the SIL Open Font License 1.1, and the
   licence texts are in `www/fonts/licenses`.
