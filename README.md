@@ -141,6 +141,14 @@ searches, the AI tutor key and model, voice settings, the fingerprint lock, the 
 - **Undo.** Ticking, un-ticking or moving a task shows *Undo* for a few seconds. It takes back only what
   that one action changed, so a change that arrived from another device in between is kept.
 - **After a test on several chapters**, the mistakes are grouped by chapter, each with a *Revise* button.
+- **Topics to revisit.** A wrong answer shows *Revisit: <section>*, which opens that part of the chapter
+  notes over the question. The result lists the parts of the notes the wrong answers came from, most
+  missed first, and can open the chapter at that part. The part is found by matching the wording of the
+  question, the right answer and the explanation against each section of the notes, so it is a
+  suggestion and can point to a neighbouring section.
+- **Accessibility.** Calendar days carry a small mark as well as a colour, dialogs keep keyboard focus
+  inside and return it when closed, short messages are announced to screen readers, and tests written
+  by AI say that AI can get a question wrong.
 - **Appearance** (Account) sets the theme (Auto, which follows the phone, Light, Sepia, Black & white,
   Dark), the font, the text size (90% to 135%), the line spacing and line width of the notes, and the
   contrast (Soft, Standard, High), for the whole app on this device. The eight fonts are in `www/fonts`;
